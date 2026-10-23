@@ -715,6 +715,28 @@ body:has(.moderation-modal[open]) {
     width: 100%;
 }
 
+.audit-log-table {
+    margin-top: 0.25rem;
+    table-layout: fixed;
+    width: 100%;
+}
+
+.audit-log-table th,
+.audit-log-table td {
+    white-space: nowrap;
+}
+
+.audit-log-table th:first-child,
+.audit-log-table td:first-child {
+    width: 11.5rem;
+}
+
+.audit-log-table th:nth-child(3),
+.audit-log-table td:nth-child(3) {
+    overflow-wrap: anywhere;
+    white-space: normal;
+}
+
 .chat-log-table .chat-log-time,
 .chat-log-table .chat-log-channel,
 .chat-log-table .chat-log-status {

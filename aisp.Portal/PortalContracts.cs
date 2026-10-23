@@ -193,6 +193,15 @@ public sealed record PortalChatMessageDto(
 
 public sealed record PortalChatPageDto(IReadOnlyList<PortalChatMessageDto> Messages, int Total);
 
+public sealed record PortalUserAuditDto(
+    long Id,
+    string Action,
+    string IpAddress,
+    DateTime CreatedAt
+);
+
+public sealed record PortalUserAuditPageDto(IReadOnlyList<PortalUserAuditDto> Audits, int Total);
+
 public sealed record PortalReportSummaryDto(
     long Id,
     DateTime CreatedAt,

@@ -30,6 +30,12 @@ public sealed class UserDetailModel(
     public int ChatPageCount { get; private set; } = 1;
     public bool ChatHasNextPage => ChatPage < ChatPageCount;
     public const int ChatPageSize = 50;
+    public IReadOnlyList<PortalUserAuditDto> AuditEntries { get; private set; } = [];
+    public int AuditPage { get; private set; } = 1;
+    public int AuditTotal { get; private set; }
+    public int AuditPageCount { get; private set; } = 1;
+    public bool AuditHasNextPage => AuditPage < AuditPageCount;
+    public const int AuditPageSize = 50;
 
     [TempData]
     public string? StatusMessage { get; set; }
@@ -37,8 +43,8 @@ public sealed class UserDetailModel(
     [TempData]
     public bool StatusIsError { get; set; }
 
-    public async Task OnGetAsync(int userId, int? chatPage, CancellationToken ct) =>
-        await LoadAsync(userId, ct, chatPage, includeChat: true);
+    public async Task OnGetAsync(int userId, int? chatPage, int? auditPage, CancellationToken ct) =>
+        await LoadAsync(userId, ct, chatPage, auditPage, includeLogs: true);
 
     public async Task<IActionResult> OnPostSetPasswordAsync(
         int userId,
@@ -194,7 +200,8 @@ public sealed class UserDetailModel(
         int userId,
         CancellationToken ct,
         int? chatPage = null,
-        bool includeChat = false
+        int? auditPage = null,
+        bool includeLogs = false
     )
     {
         ActorUserId = PortalAuthClaims.GetUserId(User);
@@ -210,7 +217,7 @@ public sealed class UserDetailModel(
         );
         CanChangeRole = CanModerateTargetUser && ActorRole >= UserRole.Admin;
         AssignableRoles = BuildAssignableRoles(ActorRole, TargetUser.Role);
-        if (!includeChat)
+        if (!includeLogs)
             return;
 
         ChatPage = Math.Max(chatPage ?? 1, 1);
@@ -223,6 +230,18 @@ public sealed class UserDetailModel(
             ChatPage = ChatPageCount;
             chat = await msgApi.GetUserChatAsync(userId, ChatPage, ChatPageSize, ct);
             ChatMessages = chat.Messages.Take(ChatPageSize).ToArray();
+        }
+
+        AuditPage = Math.Max(auditPage ?? 1, 1);
+        var audits = await authApi.GetUserAuditsAsync(userId, AuditPage, AuditPageSize, ct);
+        AuditEntries = audits.Audits.Take(AuditPageSize).ToArray();
+        AuditTotal = audits.Total;
+        AuditPageCount = Math.Max(1, (int)Math.Ceiling(AuditTotal / (double)AuditPageSize));
+        if (AuditPage > AuditPageCount)
+        {
+            AuditPage = AuditPageCount;
+            audits = await authApi.GetUserAuditsAsync(userId, AuditPage, AuditPageSize, ct);
+            AuditEntries = audits.Audits.Take(AuditPageSize).ToArray();
         }
     }
 

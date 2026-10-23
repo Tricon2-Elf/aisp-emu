@@ -62,6 +62,20 @@ public sealed class AuthPortalApiClient(
     public Task<PortalUserDetailDto> GetUserAsync(int userId, CancellationToken ct) =>
         GetAsync<PortalUserDetailDto>($"api/auth/portal/users/{userId}", ct);
 
+    public Task<PortalUserAuditPageDto> GetUserAuditsAsync(
+        int userId,
+        int page,
+        int pageSize,
+        CancellationToken ct
+    )
+    {
+        var skip = Math.Max(page - 1, 0) * pageSize;
+        return GetAsync<PortalUserAuditPageDto>(
+            $"api/auth/portal/users/{userId}/audits?skip={skip}&take={pageSize}",
+            ct
+        );
+    }
+
     public Task BanAsync(
         int userId,
         int actorUserId,

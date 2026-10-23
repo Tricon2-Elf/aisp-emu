@@ -40,4 +40,33 @@ public sealed class UserAuditTests
             await command.ExecuteScalarAsync(TestContext.Current.CancellationToken)
         );
     }
+
+    [Fact]
+    public async Task ListByUserAsync_ReturnsNewestFirstForThatUser()
+    {
+        var (connection, options) = TestDb.CreateInMemoryMainContext();
+        await using var _ = connection;
+        await using var db = new MainContext(options);
+        var ct = TestContext.Current.CancellationToken;
+
+        var alice = new User { Username = "alice" };
+        alice.SetPassword("pw");
+        var bob = new User { Username = "bob" };
+        bob.SetPassword("pw");
+        db.Users.AddRange(alice, bob);
+        await db.SaveChangesAsync(ct);
+
+        var repo = new UserAuditRepository(db);
+        await repo.RecordAsync(alice.Id, UserAuditAction.LOGIN, "192.0.2.1", ct);
+        await repo.RecordAsync(bob.Id, UserAuditAction.LOGIN, "192.0.2.2", ct);
+        await repo.RecordAsync(alice.Id, UserAuditAction.LOGIN, "192.0.2.3", ct);
+
+        var (items, total) = await repo.ListByUserAsync(alice.Id, 0, 10, ct);
+        Assert.Equal(2, total);
+        Assert.Equal(["192.0.2.3", "192.0.2.1"], items.Select(row => row.IpAddress));
+
+        var (page, pageTotal) = await repo.ListByUserAsync(alice.Id, 1, 1, ct);
+        Assert.Equal(2, pageTotal);
+        Assert.Equal("192.0.2.1", Assert.Single(page).IpAddress);
+    }
 }
