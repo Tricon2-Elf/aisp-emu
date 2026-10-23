@@ -69,6 +69,7 @@ internal class Program
 
         //Repo
         builder.Services.AddScoped<IUserRepository, UserRepository>();
+        builder.Services.AddScoped<IUserAuditRepository, UserAuditRepository>();
         builder.Services.AddScoped<IWorldRepository, WorldRepository>();
         builder.Services.AddScoped<IChannelRepository, ChannelRepository>();
         builder.Services.AddScoped<IUserSessionRepository, UserSessionRepository>();

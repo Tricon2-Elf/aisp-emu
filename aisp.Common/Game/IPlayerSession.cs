@@ -45,6 +45,9 @@ public interface IPlayerSession
     ISet<uint> VisibleRemoteRoboObjectIds { get; }
     bool IsAuthenticated { get; }
 
+    /// <summary>Remote IP of the game connection, when this session is backed by a socket.</summary>
+    string? RemoteAddress => null;
+
     Task SendAsync(PacketType type, byte[] payload, CancellationToken ct = default);
 
     /// <summary>
