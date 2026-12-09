@@ -321,6 +321,16 @@ internal class Program
             .Services.AddOptions<ChatLogOptions>()
             .Bind(builder.Configuration.GetSection(ChatLogOptions.SectionName));
         builder
+            .Services.AddOptions<ReportWebhookOptions>()
+            .Bind(builder.Configuration.GetSection(ReportWebhookOptions.SectionName));
+        builder.Services.AddHttpClient(
+            ModerationService.ReportWebhookHttpClientName,
+            client =>
+            {
+                client.Timeout = TimeSpan.FromSeconds(10);
+            }
+        );
+        builder
             .Services.AddOptions<ChatToxicityOptions>()
             .Bind(builder.Configuration.GetSection(ChatToxicityOptions.SectionName));
         builder.Services.AddHttpClient(

@@ -26,7 +26,6 @@ public class CmdExecHandler(
     DirectMapLinkTransitionService directMapLinkTransitionService,
     ModerationService moderationService,
     IChatLogRepository chatLogRepository,
-    IReportTicketRepository reportTicketRepository,
     ITextLocaliser localiser,
     IAdventureWorkRepository adventureWorks,
     IWordFilter wordFilter,
@@ -1555,7 +1554,7 @@ public class CmdExecHandler(
 
         try
         {
-            var ticket = await reportTicketRepository.CreateAsync(
+            var ticket = await moderationService.SubmitReportAsync(
                 new ReportTicketCreateRequest(
                     user.Id,
                     user.Username,
