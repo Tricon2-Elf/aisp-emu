@@ -12,6 +12,7 @@ public class MainContext(DbContextOptions<MainContext> options) : DbContext(opti
 {
     public DbSet<User> Users => Set<User>();
     public DbSet<UserSession> UserSessions => Set<UserSession>();
+    public DbSet<UserAudit> UserAudits => Set<UserAudit>();
     public DbSet<GameChannel> Channels => Set<GameChannel>();
     public DbSet<World> Worlds => Set<World>();
     public DbSet<Character> Characters => Set<Character>();
@@ -105,6 +106,23 @@ public class MainContext(DbContextOptions<MainContext> options) : DbContext(opti
                 .WithOne(s => s.User)
                 .HasForeignKey(s => s.UserId)
                 .OnDelete(DeleteBehavior.Cascade);
+
+            e.HasMany(x => x.Audits)
+                .WithOne(a => a.User)
+                .HasForeignKey(a => a.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<UserAudit>(e =>
+        {
+            e.ToTable("UserAudits");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Action).HasConversion<string>().HasMaxLength(32).IsRequired();
+            e.Property(x => x.IpAddress).HasMaxLength(45).IsRequired();
+            e.Property(x => x.CreatedAt).HasDefaultValueSql("CURRENT_TIMESTAMP");
+            e.HasIndex(x => new { x.UserId, x.CreatedAt });
+            e.HasIndex(x => new { x.Action, x.CreatedAt });
+            e.HasIndex(x => new { x.IpAddress, x.CreatedAt });
         });
 
         b.Entity<Character>(e =>

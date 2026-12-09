@@ -814,7 +814,12 @@ public sealed class RoboRepository(MainContext db) : IRoboRepository
         };
 
         foreach (var equipment in entity.Equipment.OrderBy(x => x.SlotIndex))
-            character.Equips.Add(new ItemSlotInfo(equipment.ItemId, equipment.Socket));
+            character.Equips.Add(
+                new ItemSlotInfo(
+                    equipment.ItemId,
+                    AdvertisedSocket(equipment.ItemId, equipment.Socket)
+                )
+            );
 
         var itemUseEffects = entity
             .ItemUseEffects.OrderBy(x => x.SlotIndex)
@@ -845,6 +850,22 @@ public sealed class RoboRepository(MainContext db) : IRoboRepository
                 StatusIconId = entity.UserStatusIconId,
             },
         };
+    }
+
+    /// <summary>
+    /// Dolls saved before handheld items used the visible hand bit still store the old
+    /// shoulder or weapon mask. Advertise the hand bit without rewriting other gear.
+    /// </summary>
+    private static uint AdvertisedSocket(uint itemId, uint storedSocket)
+    {
+        if (itemId / 100_000 is not (122 or 123 or 124 or 422))
+            return storedSocket;
+
+        var resolved = ItemEntityMapper.ResolveBodyspot(
+            (int)itemId,
+            storedSocket: (int)storedSocket
+        );
+        return resolved == 0 ? storedSocket : resolved;
     }
 
     private static BattleAbilityValues ToBattleAbilityValues(

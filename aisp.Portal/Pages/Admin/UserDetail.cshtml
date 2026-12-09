@@ -366,6 +366,64 @@ else
 <section class="character-card">
     <div class="section-heading">
         <div>
+            <span class="eyebrow">Account</span>
+            <h2>Audit log</h2>
+        </div>
+        <span class="section-count">@(Model.AuditTotal == 1 ? "1 entry" : $"{Model.AuditTotal} entries")</span>
+    </div>
+    @if (Model.AuditEntries.Count == 0)
+    {
+        <p class="empty-state">No audit entries for this account.</p>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0 audit-log-table">
+                <thead>
+                    <tr>
+                        <th>Time (UTC)</th>
+                        <th>Action</th>
+                        <th>IP address</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var entry in Model.AuditEntries)
+                    {
+                        <tr>
+                            <td class="text-secondary">@entry.CreatedAt.ToString("yyyy-MM-dd HH:mm:ss")</td>
+                            <td>@entry.Action</td>
+                            <td>@entry.IpAddress</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <nav class="pagination-bar" aria-label="Audit log pagination">
+            <span class="page-indicator">Page @Model.AuditPage of @Model.AuditPageCount</span>
+            <div class="d-flex gap-2">
+                @if (Model.AuditPage > 1)
+                {
+                    <a class="btn btn-sm btn-ghost" asp-page="/Admin/UserDetail" asp-route-userId="@Model.TargetUser.UserId" asp-route-auditPage="@(Model.AuditPage - 1)" asp-route-chatPage="@Model.ChatPage">Previous</a>
+                }
+                else
+                {
+                    <button class="btn btn-sm btn-ghost" type="button" disabled>Previous</button>
+                }
+                @if (Model.AuditHasNextPage)
+                {
+                    <a class="btn btn-sm btn-ghost" asp-page="/Admin/UserDetail" asp-route-userId="@Model.TargetUser.UserId" asp-route-auditPage="@(Model.AuditPage + 1)" asp-route-chatPage="@Model.ChatPage">Next</a>
+                }
+                else
+                {
+                    <button class="btn btn-sm btn-ghost" type="button" disabled>Next</button>
+                }
+            </div>
+        </nav>
+    }
+</section>
+<section class="character-card">
+    <div class="section-heading">
+        <div>
             <span class="eyebrow">Moderation</span>
             <h2>Chat history</h2>
         </div>
@@ -427,7 +485,7 @@ else
             <div class="d-flex gap-2">
                 @if (Model.ChatPage > 1)
                 {
-                    <a class="btn btn-sm btn-ghost" asp-page="/Admin/UserDetail" asp-route-userId="@Model.TargetUser.UserId" asp-route-chatPage="@(Model.ChatPage - 1)">Previous</a>
+                    <a class="btn btn-sm btn-ghost" asp-page="/Admin/UserDetail" asp-route-userId="@Model.TargetUser.UserId" asp-route-chatPage="@(Model.ChatPage - 1)" asp-route-auditPage="@Model.AuditPage">Previous</a>
                 }
                 else
                 {
@@ -435,7 +493,7 @@ else
                 }
                 @if (Model.ChatHasNextPage)
                 {
-                    <a class="btn btn-sm btn-ghost" asp-page="/Admin/UserDetail" asp-route-userId="@Model.TargetUser.UserId" asp-route-chatPage="@(Model.ChatPage + 1)">Next</a>
+                    <a class="btn btn-sm btn-ghost" asp-page="/Admin/UserDetail" asp-route-userId="@Model.TargetUser.UserId" asp-route-chatPage="@(Model.ChatPage + 1)" asp-route-auditPage="@Model.AuditPage">Next</a>
                 }
                 else
                 {

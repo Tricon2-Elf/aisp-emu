@@ -33,6 +33,7 @@ internal static class PortalApiEndpointsExtensions
         auth.MapPost("/session", LoginAsync);
         auth.MapGet("/users", ListUsersAsync);
         auth.MapGet("/users/{userId:int}", GetUserAsync);
+        auth.MapGet("/users/{userId:int}/audits", GetUserAuditsAsync);
         auth.MapPost("/users/{userId:int}/ban", BanAsync);
         auth.MapPost("/users/{userId:int}/kick", KickAsync);
         auth.MapPost("/users/{userId:int}/unban", UnbanAsync);
@@ -610,6 +611,40 @@ internal static class PortalApiEndpointsExtensions
             user.BannedUntil,
             user.KickedUntil
         );
+
+    private static async Task<IResult> GetUserAuditsAsync(
+        int userId,
+        int? skip,
+        int? take,
+        IUserRepository users,
+        IUserAuditRepository audits,
+        CancellationToken ct
+    )
+    {
+        if (await users.GetById(userId) is null)
+            return TypedResults.NotFound(new PortalErrorDto("User not found."));
+
+        var pageSize = Math.Clamp(
+            take ?? UserAuditRepository.MaxPageSize,
+            1,
+            UserAuditRepository.MaxPageSize
+        );
+        var offset = Math.Max(skip ?? 0, 0);
+        var (items, total) = await audits.ListByUserAsync(userId, offset, pageSize, ct);
+        return TypedResults.Ok(
+            new PortalUserAuditPageDto(
+                items
+                    .Select(row => new PortalUserAuditDto(
+                        row.Id,
+                        row.Action.ToString(),
+                        row.IpAddress,
+                        row.CreatedAt
+                    ))
+                    .ToArray(),
+                total
+            )
+        );
+    }
 
     private static async Task<IResult> GetUserChatAsync(
         int userId,

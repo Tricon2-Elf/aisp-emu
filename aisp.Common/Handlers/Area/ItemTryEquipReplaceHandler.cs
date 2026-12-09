@@ -113,7 +113,7 @@ public class ItemTryEquipReplaceHandler(
         if (session.Character is not null)
         {
             var appearanceNotify = BuildAppearanceNotify(session, session.Character);
-            foreach (var peer in state.GetAreaPeers(session))
+            foreach (var peer in state.GetAreaPeers(session, includeSelf: true))
                 await peer.SendAsync(PacketType.AvatarNotifyData, appearanceNotify, ct);
         }
 

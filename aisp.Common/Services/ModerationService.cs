@@ -1,3 +1,6 @@
+using System.Net.Http.Json;
+using System.Text.Json.Nodes;
+using aisp.Common.Config;
 using aisp.Common.DAL;
 using aisp.Common.DAL.Entities;
 using aisp.Common.DAL.Repositories;
@@ -7,6 +10,7 @@ using aisp.Network.Packets.Area;
 using aisp.Network.Packets.Common;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace aisp.Common.Services;
 
@@ -28,14 +32,22 @@ public sealed class ModerationService(
     ICircleRepository circles,
     MainContext db,
     SharedState state,
-    ILogger<ModerationService> logger
+    ILogger<ModerationService> logger,
+    IReportTicketRepository? reportTickets = null,
+    IHttpClientFactory? httpClientFactory = null,
+    IOptions<ReportWebhookOptions>? reportWebhookOptions = null
 )
 {
     public const string ModeratorsCircleName = "Moderators";
+    public const string ReportWebhookHttpClientName = "ReportWebhook";
     public const int DefaultKickMinutes = 5;
     public const int MaxKickMinutes = 15;
     public const int DefaultBanDays = 1;
     public const int MaxModeratorBanDays = 30;
+
+    private const int WebhookContentLimit = 2000;
+    private const int WebhookFieldLimit = 1024;
+    private const int WebhookDescriptionLimit = 4096;
 
     private static readonly ServerType[] AllServerTypes =
     [
@@ -136,6 +148,122 @@ public sealed class ModerationService(
 
         return (ModerationError.None, actor, target);
     }
+
+    public async Task<ReportTicket> SubmitReportAsync(
+        ReportTicketCreateRequest request,
+        CancellationToken ct = default
+    )
+    {
+        if (reportTickets is null)
+            throw new InvalidOperationException("Report tickets are not configured.");
+
+        var ticket = await reportTickets.CreateAsync(request, ct);
+        await NotifyReportWebhookAsync(ticket, request.Players, ct);
+        return ticket;
+    }
+
+    private async Task NotifyReportWebhookAsync(
+        ReportTicket ticket,
+        IReadOnlyList<ReportTicketPlayerSnapshot> players,
+        CancellationToken ct
+    )
+    {
+        if (httpClientFactory is null || reportWebhookOptions is null)
+            return;
+
+        var settings = reportWebhookOptions.Value;
+        if (!TryCreateHttpUri(settings.Url, out var webhookUri))
+            return;
+
+        var link = TryCreateHttpUri(settings.PortalBaseUrl, out var portalUri)
+            ? $"{portalUri.ToString().TrimEnd('/')}/admin/reports/{ticket.Id}"
+            : null;
+        var reporter = $"{ticket.ReporterCharacterName} ({ticket.ReporterUsername})";
+        var location = string.IsNullOrWhiteSpace(ticket.MapName)
+            ? $"{ticket.MapId} · channel {ticket.ChannelId}"
+            : $"{ticket.MapName} · channel {ticket.ChannelId}";
+        var playerNames = players.Select(player => player.CharacterName).Take(10).ToArray();
+        var playersText = playerNames.Length == 0 ? "None" : string.Join(", ", playerNames);
+        var text = TruncateWebhookText(
+            string.Join(
+                '\n',
+                new[]
+                {
+                    $"Report #{ticket.Id}",
+                    $"Reporter: {reporter}",
+                    $"Location: {location}",
+                    $"Reason: {ticket.Reason}",
+                    $"Players: {playersText}",
+                    link,
+                }.Where(line => !string.IsNullOrWhiteSpace(line))
+            ),
+            WebhookContentLimit
+        );
+
+        var embed = new JsonObject
+        {
+            ["title"] = $"Report #{ticket.Id}",
+            ["description"] = TruncateWebhookText(ticket.Reason, WebhookDescriptionLimit),
+            ["fields"] = new JsonArray
+            {
+                WebhookField("Reporter", reporter, inline: true),
+                WebhookField("Location", location, inline: true),
+                WebhookField("Players present", playersText, inline: false),
+            },
+        };
+        if (link is not null)
+            embed["url"] = link;
+
+        var payload = new JsonObject
+        {
+            ["content"] = text,
+            ["text"] = text,
+            ["embeds"] = new JsonArray { embed },
+        };
+
+        try
+        {
+            var client = httpClientFactory.CreateClient(ReportWebhookHttpClientName);
+            using var response = await client.PostAsJsonAsync(webhookUri, payload, ct);
+            if (!response.IsSuccessStatusCode)
+            {
+                logger.LogWarning(
+                    "Report webhook returned {StatusCode} for ticket {TicketId}",
+                    (int)response.StatusCode,
+                    ticket.Id
+                );
+            }
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
+        {
+            // HttpClient.Timeout cancels with TaskCanceledException after the ticket is saved.
+            // A cancellation requested by the caller still propagates.
+            logger.LogWarning(ex, "Failed to send report {TicketId} to the webhook", ticket.Id);
+        }
+    }
+
+    private static JsonObject WebhookField(string name, string value, bool inline) =>
+        new()
+        {
+            ["name"] = name,
+            ["value"] = TruncateWebhookText(value, WebhookFieldLimit),
+            ["inline"] = inline,
+        };
+
+    private static bool TryCreateHttpUri(string? value, out Uri uri)
+    {
+        if (
+            Uri.TryCreate(value?.Trim(), UriKind.Absolute, out uri!)
+            && uri.Scheme is "http" or "https"
+        )
+            return true;
+
+        uri = null!;
+        return false;
+    }
+
+    private static string TruncateWebhookText(string value, int max) =>
+        value.Length <= max ? value : value[..max];
 
     public async Task<(ModerationError Error, int SessionsClosed)> KickAsync(
         int actorUserId,
@@ -548,8 +676,7 @@ public sealed class ModerationService(
 
     public static int ClampKickMinutes(int minutes) => Math.Clamp(minutes, 1, MaxKickMinutes);
 
-    public static int ClampModeratorBanDays(int days) =>
-        Math.Clamp(days, 1, MaxModeratorBanDays);
+    public static int ClampModeratorBanDays(int days) => Math.Clamp(days, 1, MaxModeratorBanDays);
 
     public static bool IsPermanentBanToken(string token) =>
         token.Equals("perma", StringComparison.OrdinalIgnoreCase)
@@ -571,7 +698,12 @@ public sealed class ModerationService(
             return null;
         }
 
-        var result = await circles.CreateAsync(leaderCharacterId.Value, ModeratorsCircleName, 0, ct);
+        var result = await circles.CreateAsync(
+            leaderCharacterId.Value,
+            ModeratorsCircleName,
+            0,
+            ct
+        );
         if (result.Result != CircleResult.Ok || result.Circle is null)
         {
             logger.LogWarning(

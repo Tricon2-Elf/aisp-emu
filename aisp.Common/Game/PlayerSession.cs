@@ -1,3 +1,4 @@
+using System.Net;
 using aisp.Common.DAL.Entities;
 using aisp.Common.Game.ServerScripts;
 using aisp.Common.Localisation;
@@ -49,6 +50,8 @@ public class PlayerSession : IPlayerSession
     public ISet<uint> AccompanyingRoboIds { get; } = new HashSet<uint>();
     public ISet<uint> VisibleRemoteRoboObjectIds { get; } = new HashSet<uint>();
     public bool IsAuthenticated => User != null;
+    public string? RemoteAddress =>
+        ((IPEndPoint)ClientConnection.RemoteEndPoint).Address.ToString();
 
     public Task SendAsync(PacketType type, byte[] payload, CancellationToken ct = default) =>
         ClientConnection.SendAsync(type, payload, ct);

@@ -15,6 +15,69 @@ namespace aisp.Common.Tests;
 public class ItemTryEquipReplaceHandlerTests
 {
     [Fact]
+    public async Task Previously_hidden_dango_reloads_equipped_and_returns_one_copy_on_unequip()
+    {
+        const int id = 12200140;
+        const int owner = 1;
+        const uint hand = 1u << 19;
+        var ct = TestContext.Current.CancellationToken;
+        var (connection, options) = TestDb.CreateInMemoryMainContext();
+        await using var lifetime = connection;
+        await TestDb.SeedCharacterAsync(options, owner, ct);
+        await using var db = new MainContext(options);
+        db.Items.Add(
+            new Item
+            {
+                Id = id,
+                IconId = id,
+                Socket = 60,
+            }
+        );
+        db.CharacterEquipments.Add(
+            new CharacterEquipment
+            {
+                CharacterId = owner,
+                SlotIndex = 29,
+                ItemId = id,
+            }
+        );
+        await db.SaveChangesAsync(ct);
+        db.ChangeTracker.Clear();
+
+        var repo = new CharacterRepository(db, NullLogger<CharacterRepository>.Instance);
+        var character = Assert.IsType<Character>(await repo.GetByIdAsync(owner, ct));
+        var session = new CapturingPlayerSession { CharacterId = owner };
+        await CharacterItemSync.SendBootstrapAsync(session, character, ct);
+        var notify = Assert.Single(session.Sent, p => p.Type == PacketType.ItemEquippedNotify);
+        var reader = new PacketReader(notify.Payload);
+        Assert.Equal((uint)owner, reader.ReadUInt());
+        Assert.Equal((uint)id, reader.ReadUInt());
+        Assert.Equal(hand, reader.ReadUInt());
+
+        // A replace from an older client can still carry the obsolete mask.
+        var handler = new ItemTryEquipReplaceHandler(
+            repo,
+            new RoboRepository(db),
+            new SharedState(),
+            NullLogger<ItemTryEquipReplaceHandler>.Instance
+        );
+        await handler.HandleAsync(
+            BuildReplaceRequestPayload(owner, [new ItemEquipEntry(id, 1u << 29)]),
+            session,
+            ct
+        );
+        var worn = await db.CharacterEquipments.AsNoTracking().SingleAsync(ct);
+        Assert.Equal(id, worn.ItemId);
+        Assert.Equal(19, worn.SlotIndex);
+        Assert.Empty(await db.CharacterInventories.ToListAsync(ct));
+        await handler.HandleAsync(BuildReplaceRequestPayload(owner, []), session, ct);
+        Assert.Empty(await db.CharacterEquipments.ToListAsync(ct));
+        var returned = await db.CharacterInventories.SingleAsync(ct);
+        Assert.Equal(id, returned.ItemId);
+        Assert.Equal(1, returned.Quantity);
+    }
+
+    [Fact]
     public async Task HandleAsync_RefreshesSessionCharacterAfterSuccessfulReplace()
     {
         var (connection, options) = TestDb.CreateInMemoryMainContext();

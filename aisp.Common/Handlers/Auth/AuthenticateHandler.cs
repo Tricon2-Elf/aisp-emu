@@ -1,3 +1,4 @@
+using aisp.Common.DAL.Entities;
 using aisp.Common.DAL.Repositories;
 using aisp.Common.Game;
 using aisp.Network;
@@ -8,6 +9,7 @@ namespace aisp.Common.Handlers.Auth;
 
 public class AuthenticateHandler(
     IUserRepository userRepo,
+    IUserAuditRepository userAudits,
     SharedState state,
     ILogger<AuthenticateHandler> logger
 ) : PacketHandlerBase<AuthenticateRequest, AuthenticateResponse>
@@ -77,12 +79,34 @@ public class AuthenticateHandler(
 
         await userRepo.TouchLastLoggedInAsync(user.Id, ct);
         user.LastLoggedInAt = DateTime.UtcNow;
-        _logger.LogInformation($"User '{user.Username}' (ID: {user.Id}) logged in successfully.");
+        await RecordLoginAsync(user.Id, session, ct);
+        _logger.LogInformation(
+            "User '{Username}' (ID: {UserId}) logged in from {IpAddress}",
+            user.Username,
+            user.Id,
+            session.RemoteAddress ?? "unknown"
+        );
         session.User = user;
         session.UserId = user.Id;
         session.Language = user.Language;
         state.DisconnectOtherConnectionsForUser(user.Id, session.ConnectionId);
         state.RegisterClient(ServerType.Auth, session);
         return new AuthenticateResponse((uint)user.Id);
+    }
+
+    private async Task RecordLoginAsync(int userId, IPlayerSession session, CancellationToken ct)
+    {
+        var ipAddress = session.RemoteAddress;
+        if (string.IsNullOrWhiteSpace(ipAddress))
+            return;
+
+        try
+        {
+            await userAudits.RecordAsync(userId, UserAuditAction.LOGIN, ipAddress, ct);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogWarning(ex, "Failed to record login audit for user {UserId}", userId);
+        }
     }
 }

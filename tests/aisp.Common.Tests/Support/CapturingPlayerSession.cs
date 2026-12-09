@@ -42,6 +42,7 @@ internal sealed class CapturingPlayerSession : IPlayerSession
     public ISet<uint> AccompanyingRoboIds { get; } = new HashSet<uint>();
     public ISet<uint> VisibleRemoteRoboObjectIds { get; } = new HashSet<uint>();
     public bool IsAuthenticated => User != null;
+    public string? RemoteAddress { get; set; }
 
     public bool HangOnSend { get; set; }
 

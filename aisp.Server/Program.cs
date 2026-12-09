@@ -69,6 +69,7 @@ internal class Program
 
         //Repo
         builder.Services.AddScoped<IUserRepository, UserRepository>();
+        builder.Services.AddScoped<IUserAuditRepository, UserAuditRepository>();
         builder.Services.AddScoped<IWorldRepository, WorldRepository>();
         builder.Services.AddScoped<IChannelRepository, ChannelRepository>();
         builder.Services.AddScoped<IUserSessionRepository, UserSessionRepository>();
@@ -319,6 +320,16 @@ internal class Program
         builder
             .Services.AddOptions<ChatLogOptions>()
             .Bind(builder.Configuration.GetSection(ChatLogOptions.SectionName));
+        builder
+            .Services.AddOptions<ReportWebhookOptions>()
+            .Bind(builder.Configuration.GetSection(ReportWebhookOptions.SectionName));
+        builder.Services.AddHttpClient(
+            ModerationService.ReportWebhookHttpClientName,
+            client =>
+            {
+                client.Timeout = TimeSpan.FromSeconds(10);
+            }
+        );
         builder
             .Services.AddOptions<ChatToxicityOptions>()
             .Bind(builder.Configuration.GetSection(ChatToxicityOptions.SectionName));

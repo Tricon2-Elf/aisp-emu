@@ -35,6 +35,7 @@ public class User
     public ICollection<Character> Characters { get; set; } = new List<Character>();
     public ICollection<UserSession> Sessions { get; set; } = new List<UserSession>();
     public ICollection<UserStorageItem> StorageItems { get; set; } = new List<UserStorageItem>();
+    public ICollection<UserAudit> Audits { get; set; } = new List<UserAudit>();
 
     public void SetPassword(string password)
     {

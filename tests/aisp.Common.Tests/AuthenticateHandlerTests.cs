@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.Text;
 using aisp.Common.DAL.Entities;
+using aisp.Common.DAL.Repositories;
 using aisp.Common.Game;
 using aisp.Common.Handlers.Auth;
 using aisp.Common.Localisation;
@@ -23,6 +24,7 @@ public class AuthenticateHandlerTests
 
         var handler = new AuthenticateHandler(
             userRepo.Object,
+            EmptyUserAudits(),
             new SharedState(),
             NullLogger<AuthenticateHandler>.Instance
         );
@@ -53,6 +55,7 @@ public class AuthenticateHandlerTests
 
         var handler = new AuthenticateHandler(
             userRepo.Object,
+            EmptyUserAudits(),
             new SharedState(),
             NullLogger<AuthenticateHandler>.Instance
         );
@@ -89,6 +92,7 @@ public class AuthenticateHandlerTests
         var state = new SharedState();
         var handler = new AuthenticateHandler(
             userRepo.Object,
+            EmptyUserAudits(),
             state,
             NullLogger<AuthenticateHandler>.Instance
         );
@@ -137,6 +141,7 @@ public class AuthenticateHandlerTests
 
         var handler = new AuthenticateHandler(
             userRepo.Object,
+            EmptyUserAudits(),
             state,
             NullLogger<AuthenticateHandler>.Instance
         );
@@ -178,6 +183,7 @@ public class AuthenticateHandlerTests
 
         var handler = new AuthenticateHandler(
             userRepo.Object,
+            EmptyUserAudits(),
             new SharedState(),
             NullLogger<AuthenticateHandler>.Instance
         );
@@ -213,6 +219,7 @@ public class AuthenticateHandlerTests
 
         var handler = new AuthenticateHandler(
             userRepo.Object,
+            EmptyUserAudits(),
             new SharedState(),
             NullLogger<AuthenticateHandler>.Instance
         );
@@ -261,6 +268,7 @@ public class AuthenticateHandlerTests
 
         var handler = new AuthenticateHandler(
             userRepo.Object,
+            EmptyUserAudits(),
             new SharedState(),
             NullLogger<AuthenticateHandler>.Instance
         );
@@ -272,6 +280,71 @@ public class AuthenticateHandlerTests
         Assert.NotNull(resp);
         Assert.Equal(7, session.UserId);
         Assert.NotNull(session.User);
+    }
+
+    [Fact]
+    public async Task SuccessfulAuth_RecordsRemoteIp()
+    {
+        var user = new User { Id = 3, Username = "alice" };
+        user.SetPassword("ok");
+
+        var userRepo = new Mock<IUserRepository>();
+        userRepo.Setup(r => r.GetByUsernameAsync("alice")).ReturnsAsync(user);
+        SetupLoginModerationMocks(userRepo, user);
+
+        var userAudits = new Mock<IUserAuditRepository>();
+        userAudits
+            .Setup(r =>
+                r.RecordAsync(
+                    3,
+                    UserAuditAction.LOGIN,
+                    "203.0.113.8",
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Returns(Task.CompletedTask);
+
+        var handler = new AuthenticateHandler(
+            userRepo.Object,
+            userAudits.Object,
+            new SharedState(),
+            NullLogger<AuthenticateHandler>.Instance
+        );
+        var session = new CapturingPlayerSession { RemoteAddress = "203.0.113.8" };
+
+        var resp = await handler.HandleAsync(
+            new AuthenticateRequest("alice", "ok"),
+            session,
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.NotNull(resp);
+        userAudits.Verify(
+            r =>
+                r.RecordAsync(
+                    3,
+                    UserAuditAction.LOGIN,
+                    "203.0.113.8",
+                    It.IsAny<CancellationToken>()
+                ),
+            Times.Once
+        );
+    }
+
+    private static IUserAuditRepository EmptyUserAudits()
+    {
+        var userAudits = new Mock<IUserAuditRepository>();
+        userAudits
+            .Setup(r =>
+                r.RecordAsync(
+                    It.IsAny<int>(),
+                    It.IsAny<UserAuditAction>(),
+                    It.IsAny<string>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Returns(Task.CompletedTask);
+        return userAudits.Object;
     }
 
     private static void SetupLoginModerationMocks(

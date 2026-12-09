@@ -11,7 +11,8 @@ namespace aisp.Common.Game;
 /// 17 right earring, 18 left earring, 19 right handbag, 24 left shoulder band, 25 tail
 /// (unequip bit 1&lt;&lt;28), 26 left shoulder bag, 27 wings.
 /// Prefixes: 108 face, 109 wig, 112 handheld/bags, 114 wings/backpacks/tails, 116 necklace,
-/// 117 head accessories and 118 masks occupy the hat cell.
+/// 117 head accessories and 118 masks occupy the hat cell. Handheld items use the hand
+/// cell's mask even when the mesh is held in both hands; the pose is separate catalog data.
 /// </summary>
 internal static class AccessoryAttachMap
 {

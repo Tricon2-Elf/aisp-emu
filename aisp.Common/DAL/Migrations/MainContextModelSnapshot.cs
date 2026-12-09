@@ -2038,6 +2038,41 @@ namespace aisp.Common.DAL.Migrations
                     b.ToTable("Users", (string)null);
                 });
 
+            modelBuilder.Entity("aisp.Common.DAL.Entities.UserAudit", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT")
+                        .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+                    b.Property<string>("IpAddress")
+                        .IsRequired()
+                        .HasMaxLength(45)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Action", "CreatedAt");
+
+                    b.HasIndex("IpAddress", "CreatedAt");
+
+                    b.HasIndex("UserId", "CreatedAt");
+
+                    b.ToTable("UserAudits", (string)null);
+                });
+
             modelBuilder.Entity("aisp.Common.DAL.Entities.UserSession", b =>
                 {
                     b.Property<int>("Id")
@@ -2561,6 +2596,17 @@ namespace aisp.Common.DAL.Migrations
                     b.Navigation("Shop");
                 });
 
+            modelBuilder.Entity("aisp.Common.DAL.Entities.UserAudit", b =>
+                {
+                    b.HasOne("aisp.Common.DAL.Entities.User", "User")
+                        .WithMany("Audits")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("aisp.Common.DAL.Entities.UserSession", b =>
                 {
                     b.HasOne("aisp.Common.DAL.Entities.User", "User")
@@ -2679,6 +2725,8 @@ namespace aisp.Common.DAL.Migrations
 
             modelBuilder.Entity("aisp.Common.DAL.Entities.User", b =>
                 {
+                    b.Navigation("Audits");
+
                     b.Navigation("Characters");
 
                     b.Navigation("Sessions");

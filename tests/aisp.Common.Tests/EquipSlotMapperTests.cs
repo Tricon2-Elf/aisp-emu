@@ -45,6 +45,8 @@ public class EquipSlotMapperTests
     [InlineData(11400070u, (uint)WardrobeSocketBit.Wings, (byte)CharacterEquipmentSlotIndex.Tail)]
     [InlineData(11400110u, 0u, (byte)CharacterEquipmentSlotIndex.Tail)]
     [InlineData(12200000u, 60u, (byte)CharacterEquipmentSlotIndex.Handheld)]
+    [InlineData(12200140u, 60u, (byte)CharacterEquipmentSlotIndex.Handheld)]
+    [InlineData(12300000u, 18u, (byte)CharacterEquipmentSlotIndex.Handheld)]
     [InlineData(10900000u, 51u, (byte)CharacterEquipmentSlotIndex.Wig)]
     [InlineData(10900000u, (uint)WardrobeSocketBit.Wig, (byte)CharacterEquipmentSlotIndex.Wig)]
     [InlineData(10930050u, 11u, (byte)CharacterEquipmentSlotIndex.Wig)]
@@ -78,6 +80,8 @@ public class EquipSlotMapperTests
         Assert.True(EquipSlotMapper.TryResolveSlotIndex(11400150, 26, out var wingsFrom150));
         Assert.True(EquipSlotMapper.TryResolveSlotIndex(11400070, 26, out var tail));
         Assert.True(EquipSlotMapper.TryResolveSlotIndex(12200000, 60, out var handheld));
+        Assert.True(EquipSlotMapper.TryResolveSlotIndex(12200140, 60, out var hugPlush));
+        Assert.True(EquipSlotMapper.TryResolveSlotIndex(12300000, 18, out var sideHandHold));
 
         Assert.Equal(wig, wigFromBackpackSocket);
         Assert.Equal(14, necklace);
@@ -94,6 +98,11 @@ public class EquipSlotMapperTests
         Assert.NotEqual(wings, tail);
         Assert.NotEqual(backpack, tail);
         Assert.Equal(19, handheld);
+        Assert.Equal(19, hugPlush);
+        Assert.Equal(19, sideHandHold);
+        Assert.Equal(1u << 19, ItemEntityMapper.ResolveBodyspot(12200140, 60));
+        Assert.Equal(1u << 19, ItemEntityMapper.ResolveBodyspot(12200000, 60));
+        Assert.Equal(1u << 19, ItemEntityMapper.ResolveBodyspot(12300000, 18));
         Assert.Equal(13, wig);
         Assert.Equal(12, glasses);
         Assert.Equal(18, leftEarring);
