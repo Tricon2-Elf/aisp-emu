@@ -166,9 +166,52 @@ public sealed class ModerationServiceReportTests
         Assert.NotNull(handler.RequestUri);
     }
 
+    [Fact]
+    public async Task SubmitReportAsync_WebhookTimeoutDoesNotThrow()
+    {
+        var (connection, options) = TestDb.CreateInMemoryMainContext();
+        await using var _ = connection;
+        var ct = TestContext.Current.CancellationToken;
+
+        await using (var db = new MainContext(options))
+        {
+            var user = new User { Id = 1, Username = "reporter" };
+            user.SetPassword("pw");
+            db.Users.Add(user);
+            await db.SaveChangesAsync(ct);
+        }
+
+        var handler = new ThrowingHandler(new TaskCanceledException("webhook timed out"));
+        var service = CreateService(
+            options,
+            handler,
+            new ReportWebhookOptions { Url = "https://example.test/hook" }
+        );
+
+        var ticket = await service.SubmitReportAsync(
+            new ReportTicketCreateRequest(
+                1,
+                "reporter",
+                10,
+                "Reporter",
+                "harassment",
+                10990100,
+                1,
+                "Akihabara",
+                [],
+                []
+            ),
+            ct
+        );
+
+        Assert.True(ticket.Id > 0);
+        await using var verify = new MainContext(options);
+        Assert.Equal(ticket.Id, Assert.Single(verify.ReportTickets).Id);
+    }
+
     private static ModerationService CreateService(
         Microsoft.EntityFrameworkCore.DbContextOptions<MainContext> options,
-        CaptureHandler handler,
+        HttpMessageHandler handler,
         ReportWebhookOptions webhookOptions
     )
     {
@@ -208,5 +251,13 @@ public sealed class ModerationServiceReportTests
                 : await request.Content.ReadAsStringAsync(cancellationToken);
             return new HttpResponseMessage(status);
         }
+    }
+
+    private sealed class ThrowingHandler(Exception exception) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken
+        ) => Task.FromException<HttpResponseMessage>(exception);
     }
 }
