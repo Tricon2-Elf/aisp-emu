@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using aisp.Common.DAL.Entities;
 using aisp.Common.Game;
 using aisp.Network;
@@ -7,6 +8,36 @@ namespace aisp.Common.Tests;
 
 public class ItemEntityMapperTests
 {
+    [Theory]
+    [InlineData(12200080, 60, 5u)] // Fuko's starfish
+    [InlineData(12200130, 60, 3u)] // Botan plush
+    [InlineData(12200240, 60, 3u)] // Kotomi's teddy bear
+    [InlineData(12200300, 60, 3u)] // taiyaki
+    [InlineData(42200020, 60, 3u)] // Chibimoth plush
+    [InlineData(12200140, 60, 3u)] // chr_act_tbl hug-plush profile, not the ball profile (4)
+    [InlineData(12200141, 60, 3u)]
+    [InlineData(12200142, 60, 3u)]
+    [InlineData(12200140, 1 << 29, 3u)] // previously advertised mask
+    [InlineData(12200150, 60, 0u)] // next handheld has its own mesh
+    [InlineData(12200060, 60, 0u)]
+    public void Held_item_catalog_sends_visible_hand_socket_and_separate_action_profile(
+        int id,
+        int storedSocket,
+        uint profile
+    )
+    {
+        var item = new Item
+        {
+            Id = id,
+            IconId = id,
+            Socket = storedSocket,
+        };
+        var payload = ItemEntityMapper.ToItemBaseListData(item).ToBytes();
+        Assert.Equal(1u << 19, BinaryPrimitives.ReadUInt32LittleEndian(payload.AsSpan(0x75)));
+        Assert.Equal(0u, BinaryPrimitives.ReadUInt32LittleEndian(payload.AsSpan(0x79)));
+        Assert.Equal(profile, BinaryPrimitives.ReadUInt32LittleEndian(payload.AsSpan(0x44D)));
+    }
+
     [Theory]
     [InlineData(40100000, 0, 8u, 3u)]
     [InlineData(40200000, 0, 16u, 4u)]

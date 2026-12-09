@@ -10,6 +10,25 @@ namespace aisp.Common.Tests;
 
 public class RoboRepositoryTests
 {
+    [Theory]
+    [InlineData(26)]
+    [InlineData(29)]
+    public async Task Reloaded_robo_advertises_saved_dango_in_the_visible_hand(int oldSlot)
+    {
+        var (connection, options) = TestDb.CreateInMemoryMainContext();
+        await using var lifetime = connection;
+        var ct = TestContext.Current.CancellationToken;
+        await TestDb.SeedCharacterAsync(options, 7, ct);
+        await using var db = new MainContext(options);
+        var repository = new RoboRepository(db);
+        var robo = CreateRobo(7, 2, "Dango");
+        robo.Character.Equips[oldSlot] = new ItemSlotInfo(12200140, 1u << oldSlot);
+        await repository.UpsertAsync(7, robo, ct);
+        var loaded = Assert.IsType<RoboData>(await repository.GetAsync(7, 2, ct));
+        var held = Assert.Single(loaded.Character.Equips, e => e.ItemId == 12200140);
+        Assert.Equal(1u << 19, held.Socket);
+    }
+
     [Fact]
     public async Task Upsert_and_get_all_preserve_persistent_robo_data_across_contexts()
     {

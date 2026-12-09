@@ -76,6 +76,8 @@ public class ItemData
     // Unknown; passed through to client, no server-side business logic
     public uint _0x0450 { get; set; } = 0;
 
+    // On held equipment this is a chr_act_tbl profile key, not an animation number:
+    // the client reads ItemEntry+0x7C in sub_41DE50 to select idle/walk/run/sit.
     public uint EmotionId { get; set; } = 0;
 
     // Item grade/level displayed in item detail UI (0 = no grade display)

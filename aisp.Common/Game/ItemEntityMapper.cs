@@ -223,8 +223,19 @@ internal static class ItemEntityMapper
             Flags = ResolveItemFlags(item.Id),
             MaxPossessionCount = (ushort)short.MaxValue,
             PlacementTypeId = limitMapKey,
+            EmotionId = ResolveHeldActionProfile(item.Id),
         };
     }
+
+    // chr_act_tbl profile keys. Items on the same hand mount can require different poses.
+    private static uint ResolveHeldActionProfile(int itemId) =>
+        itemId switch
+        {
+            12200080 => 5, // Fuko's starfish
+            12200130 or 12200240 or 12200300 or 42200020 => 3, // Botan, Kotomi's bear, taiyaki, Chibimoth
+            >= 12200140 and <= 12200142 => 3, // dango colors, same hug-plush pose
+            _ => 0,
+        };
 
     public static uint ResolveInventoryTabCategory(Item item) => ResolveCatalogCategory(item);
 
