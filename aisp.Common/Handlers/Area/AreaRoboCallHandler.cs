@@ -10,7 +10,7 @@ namespace aisp.Common.Handlers.Area;
 public class AreaRoboCallHandler(
     IRoboRepository roboRepository,
     ILogger<AreaRoboCallHandler> logger,
-    SharedState? state = null
+    SharedState state
 ) : IPacketHandler, IRequiresAuthenticatedSession
 {
     public PacketType RequestType => PacketType.RoboCallRequest;
@@ -48,8 +48,7 @@ public class AreaRoboCallHandler(
         }
 
         session.AccompanyingRoboIds.Remove(request.RoboId);
-        if (state is not null)
-            await state.BroadcastRoboDisappearAsync(session, request.RoboId, ct);
+        await state.BroadcastRoboDisappearAsync(session, request.RoboId, ct);
 
         var map = new CharacterMapData
         {
@@ -63,6 +62,7 @@ public class AreaRoboCallHandler(
                 MovementType.Stopped
             ),
         };
+        state.RememberRoboMovement(session.CharacterId, request.RoboId, map.Movement);
         var stateUpdate = new NotifyUpdateRoboState(
             request.RoboId,
             robo.Character.SlotId,
@@ -72,7 +72,7 @@ public class AreaRoboCallHandler(
         await session.SendAsync(PacketType.NotifyUpdateRoboState, stateUpdate.ToBytes(), ct);
 
         // Re-show parked doll to room peers with the same remote spawn used on other maps.
-        if (state is not null && MyRoomInfo.IsMyRoomMap(session.MapId))
+        if (MyRoomInfo.IsMyRoomMap(session.MapId))
         {
             var remoteRobo = SharedState.PrepareRemoteRobo(robo, session);
             remoteRobo.OwnerAvatarId = session.CharacterId;

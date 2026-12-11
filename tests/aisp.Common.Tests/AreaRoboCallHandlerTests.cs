@@ -42,7 +42,8 @@ public class AreaRoboCallHandlerTests
             {
                 var handler = new AreaRoboCallHandler(
                     new RoboRepository(handlerDb),
-                    NullLogger<AreaRoboCallHandler>.Instance
+                    NullLogger<AreaRoboCallHandler>.Instance,
+                    new SharedState()
                 );
                 var session = new CapturingPlayerSession
                 {

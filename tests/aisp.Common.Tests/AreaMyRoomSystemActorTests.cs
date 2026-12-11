@@ -173,6 +173,7 @@ public class AreaMyRoomSystemActorTests
             );
             var mapDataEnterEndHandler = new AreaMapDataEnterEndHandler(
                 NullLogger<AreaMapDataEnterEndHandler>.Instance,
+                state,
                 dispatcher
             );
             var session = new CapturingPlayerSession

@@ -9,8 +9,8 @@ namespace aisp.Common.Handlers.Area;
 
 public class AreaMapDataEnterEndHandler(
     ILogger<AreaMapDataEnterEndHandler> logger,
-    ServerScriptDispatcher? serverScriptDispatcher = null,
-    SharedState? state = null
+    SharedState state,
+    ServerScriptDispatcher? serverScriptDispatcher = null
 ) : IPacketHandler, IRequiresAuthenticatedSession
 {
     public PacketType RequestType => PacketType.MapDataEnterEndRequest;
@@ -74,21 +74,16 @@ public class AreaMapDataEnterEndHandler(
             session.NeedsPostLoadSelfAvatarNotify = false;
         }
 
-        if (state is not null)
-        {
-            var mapPlacards = state.GetFriendLinkPlacards(
-                session.MapId,
-                session.ChannelId,
-                session.MyRoomId
-            );
-            await session.SendAsync(
-                PacketType.NotifyPlacardInMap,
-                new NotifyPlacardInMap(
-                    mapPlacards.Select(x => x.ToPacketData()).ToArray()
-                ).ToBytes(),
-                ct
-            );
-        }
+        var mapPlacards = state.GetFriendLinkPlacards(
+            session.MapId,
+            session.ChannelId,
+            session.MyRoomId
+        );
+        await session.SendAsync(
+            PacketType.NotifyPlacardInMap,
+            new NotifyPlacardInMap(mapPlacards.Select(x => x.ToPacketData()).ToArray()).ToBytes(),
+            ct
+        );
 
         // Resume server scripts only after the map load / avatar spawn sequence so client events can start safely.
         if (serverScriptDispatcher is not null)

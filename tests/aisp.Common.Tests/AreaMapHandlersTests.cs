@@ -1845,7 +1845,8 @@ public class AreaMapHandlersTests
         session.NeedsPostLoadSelfAvatarNotify = true;
 
         var handler = new AreaMapDataEnterEndHandler(
-            NullLogger<AreaMapDataEnterEndHandler>.Instance
+            NullLogger<AreaMapDataEnterEndHandler>.Instance,
+            new SharedState()
         );
 
         await handler.HandleAsync(
@@ -1871,7 +1872,8 @@ public class AreaMapHandlersTests
                 Assert.Equal(11f, avatar.Character.Map.Movement.X);
                 Assert.Equal(12f, avatar.Character.Map.Movement.Y);
                 Assert.Equal(13f, avatar.Character.Map.Movement.Z);
-            }
+            },
+            packet => Assert.Equal(PacketType.NotifyPlacardInMap, packet.Type)
         );
     }
 
@@ -1894,7 +1896,8 @@ public class AreaMapHandlersTests
         state.RegisterClient(ServerType.Area, peer);
 
         var handler = new AreaMapDataEnterEndHandler(
-            NullLogger<AreaMapDataEnterEndHandler>.Instance
+            NullLogger<AreaMapDataEnterEndHandler>.Instance,
+            state
         );
 
         await handler.HandleAsync(
@@ -1907,7 +1910,8 @@ public class AreaMapHandlersTests
             session.Sent,
             packet => Assert.Equal(PacketType.MapDataEnterEndResponse, packet.Type),
             packet => Assert.Equal(PacketType.MoneyUpdatedAipoint, packet.Type),
-            packet => Assert.Equal(PacketType.MoneyUpdatedNicopoint, packet.Type)
+            packet => Assert.Equal(PacketType.MoneyUpdatedNicopoint, packet.Type),
+            packet => Assert.Equal(PacketType.NotifyPlacardInMap, packet.Type)
         );
         Assert.Empty(peer.Sent);
     }

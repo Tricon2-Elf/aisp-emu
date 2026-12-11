@@ -57,6 +57,7 @@ public static class AreaAvatarPresenceSync
             foreach (var robo in accompanyingRobos)
             {
                 var remoteRobo = SharedState.PrepareRemoteRobo(robo, session);
+                ApplyRememberedRoboLocation(state, remoteRobo, session.CharacterId);
                 if (other.VisibleRemoteRoboObjectIds.Add(remoteRobo.Character.SlotId))
                     await other.SendAsync(
                         PacketType.NotifyRoboData,
@@ -104,6 +105,7 @@ public static class AreaAvatarPresenceSync
                 )
                 {
                     var remoteRobo = SharedState.PrepareRemoteRobo(robo, other);
+                    ApplyRememberedRoboLocation(state, remoteRobo, other.CharacterId);
                     if (session.VisibleRemoteRoboObjectIds.Add(remoteRobo.Character.SlotId))
                         await session.SendAsync(
                             PacketType.NotifyRoboData,
@@ -161,21 +163,7 @@ public static class AreaAvatarPresenceSync
         {
             var remoteRobo = SharedState.PrepareRemoteRobo(robo, mapSource);
             remoteRobo.OwnerAvatarId = checked((uint)room.OwnerCharacterId);
-            if (
-                state.TryGetRoboMovement(
-                    checked((uint)room.OwnerCharacterId),
-                    robo.RoboId,
-                    out var lastMovement
-                )
-            )
-            {
-                remoteRobo.Character.Map = new CharacterMapData
-                {
-                    ChannelId = checked((uint)session.ChannelId),
-                    MapId = session.MapId,
-                    Movement = lastMovement,
-                };
-            }
+            ApplyRememberedRoboLocation(state, remoteRobo, checked((uint)room.OwnerCharacterId));
 
             if (!session.VisibleRemoteRoboObjectIds.Add(remoteRobo.Character.SlotId))
                 continue;
@@ -186,5 +174,17 @@ public static class AreaAvatarPresenceSync
                 ct
             );
         }
+    }
+
+    private static void ApplyRememberedRoboLocation(
+        SharedState state,
+        RoboData remoteRobo,
+        uint ownerCharacterId
+    )
+    {
+        if (!state.TryGetRoboMovement(ownerCharacterId, remoteRobo.RoboId, out var lastMovement))
+            return;
+
+        remoteRobo.Character.Map.Movement = lastMovement;
     }
 }

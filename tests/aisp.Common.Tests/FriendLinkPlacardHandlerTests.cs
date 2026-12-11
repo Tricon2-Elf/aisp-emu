@@ -57,7 +57,6 @@ public sealed class FriendLinkPlacardHandlerTests
         var joining = CreateSession(visitorCharacter, mapId: 7, channelId: 2);
         await new AreaMapDataEnterEndHandler(
             NullLogger<AreaMapDataEnterEndHandler>.Instance,
-            null,
             state
         ).HandleAsync(ReadOnlyMemory<byte>.Empty, joining, ct);
         var replay = Assert.Single(joining.Sent, x => x.Type == PacketType.NotifyPlacardInMap);

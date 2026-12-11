@@ -217,4 +217,103 @@ public class AreaRoboPresenceTests
             await connection.DisposeAsync();
         }
     }
+
+    [Fact]
+    public async Task SynchronizePeers_SpawnsOtherPlayersDollAtItsLastPosition()
+    {
+        var (connection, options) = TestDb.CreateInMemoryMainContext();
+        try
+        {
+            await TestDb.SeedCharacterAsync(options, 1, TestContext.Current.CancellationToken);
+            await TestDb.SeedCharacterAsync(options, 2, TestContext.Current.CancellationToken);
+
+            await using (var seedDb = new MainContext(options))
+            {
+                await new RoboRepository(seedDb).UpsertAsync(
+                    2,
+                    new RoboData(
+                        1,
+                        new CharaData(RoboRepository.GetObjectId(2, 1), 1002011, "Peer Robo"),
+                        (uint)RoboState.Accompanying
+                    )
+                    {
+                        OwnerAvatarId = 2,
+                    },
+                    TestContext.Current.CancellationToken
+                );
+            }
+
+            aisp.Common.DAL.Entities.Character joiningCharacter;
+            aisp.Common.DAL.Entities.Character peerCharacter;
+            await using (var characterDb = new MainContext(options))
+            {
+                joiningCharacter = await characterDb
+                    .Characters.AsNoTracking()
+                    .SingleAsync(x => x.Id == 1, TestContext.Current.CancellationToken);
+                peerCharacter = await characterDb
+                    .Characters.AsNoTracking()
+                    .SingleAsync(x => x.Id == 2, TestContext.Current.CancellationToken);
+            }
+
+            const uint mapId = 40990200;
+            var state = new SharedState();
+            var joining = new CapturingPlayerSession
+            {
+                CharacterId = 1,
+                Character = joiningCharacter,
+                MapId = mapId,
+                ChannelId = 1,
+                X = 1,
+                Y = 2,
+                Z = 3,
+            };
+            var peer = new CapturingPlayerSession
+            {
+                CharacterId = 2,
+                Character = peerCharacter,
+                MapId = mapId,
+                ChannelId = 1,
+                X = 10,
+                Y = 20,
+                Z = 30,
+                Rotation = 45,
+            };
+            state.RegisterClient(ServerType.Area, joining);
+            state.RegisterClient(ServerType.Area, peer);
+            peer.AccompanyingRoboIds.Add(1);
+            state.RememberRoboMovement(
+                peer.CharacterId,
+                1,
+                new MovementData(410f, 1f, -80f, 90, MovementType.Walking)
+            );
+
+            await using var handlerDb = new MainContext(options);
+            await AreaAvatarPresenceSync.SynchronizePeersAsync(
+                state,
+                joining,
+                NullLogger.Instance,
+                new RoboRepository(handlerDb),
+                myRoomRepository: null,
+                TestContext.Current.CancellationToken
+            );
+
+            var spawn = Assert.Single(
+                joining.Sent,
+                packet => packet.Type == PacketType.NotifyRoboData
+            );
+            var reader = new PacketReader(spawn.Payload);
+            Assert.Equal(0u, reader.ReadUInt());
+            var remote = RoboData.FromBytes(reader.ReadBytes(RoboData.WireSize));
+            Assert.Equal(2u, remote.OwnerAvatarId);
+            Assert.Equal(410f, remote.Character.Map.Movement.X);
+            Assert.Equal(1f, remote.Character.Map.Movement.Y);
+            Assert.Equal(-80f, remote.Character.Map.Movement.Z);
+            Assert.Equal(90, remote.Character.Map.Movement.Rotation);
+            Assert.Equal(MovementType.Stopped, remote.Character.Map.Movement.Animation);
+        }
+        finally
+        {
+            await connection.DisposeAsync();
+        }
+    }
 }

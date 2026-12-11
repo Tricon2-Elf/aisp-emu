@@ -10,7 +10,7 @@ namespace aisp.Common.Handlers.Area;
 public class AreaRoboSquireHandler(
     IRoboRepository roboRepository,
     ILogger<AreaRoboSquireHandler> logger,
-    SharedState? state = null
+    SharedState state
 ) : IPacketHandler, IRequiresAuthenticatedSession
 {
     public PacketType RequestType => PacketType.RoboSquireRequest;
@@ -55,6 +55,7 @@ public class AreaRoboSquireHandler(
                 MovementType.Stopped
             ),
         };
+        state.RememberRoboMovement(session.CharacterId, request.RoboId, map.Movement);
 
         // The response callback immediately activates the companion from cached RoboData.
         // Update that cache first so it observes state 2 (accompanying).
@@ -71,18 +72,15 @@ public class AreaRoboSquireHandler(
             ct
         );
 
-        if (state is not null)
+        foreach (var peer in state.GetAreaPeers(session))
         {
-            foreach (var peer in state.GetAreaPeers(session))
-            {
-                var remoteRobo = SharedState.PrepareRemoteRobo(robo, session);
-                if (peer.VisibleRemoteRoboObjectIds.Add(remoteRobo.Character.SlotId))
-                    await peer.SendAsync(
-                        PacketType.NotifyRoboData,
-                        new NotifyRoboData(0, remoteRobo).ToBytes(),
-                        ct
-                    );
-            }
+            var remoteRobo = SharedState.PrepareRemoteRobo(robo, session);
+            if (peer.VisibleRemoteRoboObjectIds.Add(remoteRobo.Character.SlotId))
+                await peer.SendAsync(
+                    PacketType.NotifyRoboData,
+                    new NotifyRoboData(0, remoteRobo).ToBytes(),
+                    ct
+                );
         }
 
         logger.LogInformation(

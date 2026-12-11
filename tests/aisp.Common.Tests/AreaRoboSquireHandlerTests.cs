@@ -129,7 +129,8 @@ public class AreaRoboSquireHandlerTests
             await using var handlerDb = new MainContext(options);
             var handler = new AreaRoboSquireHandler(
                 new RoboRepository(handlerDb),
-                NullLogger<AreaRoboSquireHandler>.Instance
+                NullLogger<AreaRoboSquireHandler>.Instance,
+                new SharedState()
             );
             var session = new CapturingPlayerSession { CharacterId = 1 };
             var writer = new PacketWriter();
