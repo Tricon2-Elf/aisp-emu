@@ -362,6 +362,64 @@ public sealed class MsgPortalApiClient(
             );
     }
 
+    public async Task<PortalAreaOptionsDto> GetAreasAsync(CancellationToken ct)
+    {
+        using var response = await httpClient.GetAsync("api/msg/portal/areas", ct);
+        if (!response.IsSuccessStatusCode)
+            throw await AuthPortalApiClientError.ToExceptionAsync(response, ct);
+        return await response.Content.ReadFromJsonAsync<PortalAreaOptionsDto>(cancellationToken: ct)
+            ?? throw new PortalApiException(
+                response.StatusCode,
+                "The backend returned an empty response."
+            );
+    }
+
+    public async Task<PortalAreaChatPageDto> GetAreaChatAsync(
+        uint mapId,
+        int channelId,
+        long? afterId,
+        int take,
+        uint roomId,
+        CancellationToken ct
+    )
+    {
+        var after = afterId is long id ? $"&afterId={id}" : string.Empty;
+        using var response = await httpClient.GetAsync(
+            $"api/msg/portal/areas/chat?mapId={mapId}&channelId={channelId}&roomId={roomId}&take={take}{after}",
+            ct
+        );
+        if (!response.IsSuccessStatusCode)
+            throw await AuthPortalApiClientError.ToExceptionAsync(response, ct);
+        return await response.Content.ReadFromJsonAsync<PortalAreaChatPageDto>(
+                cancellationToken: ct
+            )
+            ?? throw new PortalApiException(
+                response.StatusCode,
+                "The backend returned an empty response."
+            );
+    }
+
+    public async Task<PortalSendAreaChatResultDto> SendAreaChatAsync(
+        PortalSendAreaChatRequest request,
+        CancellationToken ct
+    )
+    {
+        using var response = await httpClient.PostAsJsonAsync(
+            "api/msg/portal/areas/chat",
+            request,
+            ct
+        );
+        if (!response.IsSuccessStatusCode)
+            throw await AuthPortalApiClientError.ToExceptionAsync(response, ct);
+        return await response.Content.ReadFromJsonAsync<PortalSendAreaChatResultDto>(
+                cancellationToken: ct
+            )
+            ?? throw new PortalApiException(
+                response.StatusCode,
+                "The backend returned an empty response."
+            );
+    }
+
     public async Task ResolveReportAsync(
         long id,
         int actorUserId,

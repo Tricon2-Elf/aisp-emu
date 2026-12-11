@@ -1,3 +1,4 @@
+using System.Text;
 using aisp.Common;
 using aisp.Common.DAL;
 using aisp.Common.DAL.Entities;
@@ -52,6 +53,9 @@ internal static class PortalApiEndpointsExtensions
                 DisconnectAsync(userId, ServerType.Msg, sessions, ct)
         );
         msg.MapGet("/users/{userId:int}/chat", GetUserChatAsync);
+        msg.MapGet("/areas", ListAreasAsync);
+        msg.MapGet("/areas/chat", GetAreaChatAsync);
+        msg.MapPost("/areas/chat", SendAreaChatAsync);
         msg.MapGet("/reports", ListReportsAsync);
         msg.MapGet("/reports/{id:long}", GetReportAsync);
         msg.MapPost("/reports/{id:long}/resolve", ResolveReportAsync);
@@ -668,6 +672,290 @@ internal static class PortalApiEndpointsExtensions
         );
         return TypedResults.Ok(new PortalChatPageDto(items.Select(MapChat).ToArray(), total));
     }
+
+    private static async Task<IResult> ListAreasAsync(
+        MainContext db,
+        SharedState state,
+        CancellationToken ct
+    )
+    {
+        var sessions = state
+            .GetServerClients(ServerType.Area)
+            .Where(session =>
+                session.IsAuthenticated
+                && session.UserId > 0
+                && session.MapId > 0
+                && session.ChannelId is 0 or 1
+            )
+            .ToArray();
+        var maps = await db
+            .Maps.AsNoTracking()
+            .OrderBy(map => map.Island)
+            .ThenBy(map => map.Name)
+            .ThenBy(map => map.MapId)
+            .ToListAsync(ct);
+        var catalog = maps.ToDictionary(map => map.MapId);
+        var roomIds = sessions
+            .Where(session => MyRoomInfo.IsMyRoomMap(session.MapId) && session.MyRoomId != 0)
+            .Select(session => checked((int)session.MyRoomId))
+            .Distinct()
+            .ToArray();
+        var rooms =
+            roomIds.Length == 0
+                ? []
+                : await db
+                    .Rooms.AsNoTracking()
+                    .Include(room => room.OwnerCharacter)
+                    .Where(room => roomIds.Contains(room.Id))
+                    .ToListAsync(ct);
+        var roomsById = rooms.ToDictionary(room => room.Id);
+        var options = sessions
+            .GroupBy(session =>
+                (
+                    MapId: (long)session.MapId,
+                    RoomId: MyRoomInfo.IsMyRoomMap(session.MapId) ? session.MyRoomId : 0u
+                )
+            )
+            .Select(group =>
+            {
+                catalog.TryGetValue(group.Key.MapId, out var map);
+                var count = group.Select(session => session.UserId).Distinct().Count();
+                if (group.Key.RoomId == 0)
+                {
+                    if (map is null)
+                        return null;
+                    return new PortalMapOptionDto(
+                        checked((uint)group.Key.MapId),
+                        map.Island,
+                        map.Name,
+                        count,
+                        RoomId: 0
+                    );
+                }
+
+                roomsById.TryGetValue(checked((int)group.Key.RoomId), out var room);
+                var roomName = string.IsNullOrWhiteSpace(room?.Name)
+                    ? "My Room"
+                    : room!.Name.Trim();
+                var owner = room?.OwnerCharacter?.Name?.Trim();
+                var label = string.IsNullOrWhiteSpace(owner) ? roomName : $"{owner}: {roomName}";
+                return new PortalMapOptionDto(
+                    checked((uint)group.Key.MapId),
+                    string.IsNullOrWhiteSpace(map?.Name) ? "My Room" : map!.Name,
+                    label,
+                    count,
+                    group.Key.RoomId
+                );
+            })
+            .Where(option => option is not null)
+            .Select(option => option!)
+            .ToArray();
+        var duplicateLabels = options
+            .GroupBy(option => (option.Island, option.Name))
+            .Where(group => group.Count() > 1)
+            .Select(group => group.Key)
+            .ToHashSet();
+        options = options
+            .Select(option =>
+                option.RoomId > 0 && duplicateLabels.Contains((option.Island, option.Name))
+                    ? option with
+                    {
+                        Name = $"{option.Name} #{option.RoomId}",
+                    }
+                    : option
+            )
+            .OrderBy(option => option.Island)
+            .ThenBy(option => option.Name)
+            .ThenBy(option => option.MapId)
+            .ThenBy(option => option.RoomId)
+            .ToArray();
+        var channels = await db
+            .Channels.AsNoTracking()
+            .OrderBy(channel => channel.ChannelNum)
+            .ToListAsync(ct);
+        return TypedResults.Ok(
+            new PortalAreaOptionsDto(
+                options,
+                channels.Select(channel => new PortalChannelOptionDto(channel.ChannelNum)).ToArray()
+            )
+        );
+    }
+
+    private static async Task<IResult> GetAreaChatAsync(
+        uint? mapId,
+        int? channelId,
+        long? afterId,
+        int? take,
+        uint? roomId,
+        MainContext db,
+        SharedState state,
+        IChatLogRepository chatLog,
+        CancellationToken ct
+    )
+    {
+        if (mapId is not uint selectedMap || channelId is not int selectedChannel)
+            return TypedResults.BadRequest(new PortalErrorDto("Choose a map and channel."));
+        if (!await AreaExistsAsync(db, selectedMap, selectedChannel, ct))
+            return TypedResults.BadRequest(
+                new PortalErrorDto("That map or channel does not exist.")
+            );
+
+        var pageSize = Math.Clamp(take ?? 80, 1, 100);
+        var room = roomId is > 0 ? roomId : null;
+        var messages = await chatLog.ListPublicOnMapAsync(
+            selectedMap,
+            selectedChannel,
+            pageSize,
+            afterId,
+            room,
+            ct
+        );
+        var players = ListPlayers(state, selectedMap, selectedChannel, roomId ?? 0);
+        return TypedResults.Ok(
+            new PortalAreaChatPageDto(
+                messages.Select(MapAreaChat).ToArray(),
+                players.Length,
+                players
+            )
+        );
+    }
+
+    private static async Task<IResult> SendAreaChatAsync(
+        PortalSendAreaChatRequest request,
+        MainContext db,
+        SharedState state,
+        IUserRepository users,
+        IChatLogRepository chatLog,
+        ILoggerFactory loggerFactory,
+        CancellationToken ct
+    )
+    {
+        if (request.ActorUserId <= 0)
+            return TypedResults.BadRequest(new PortalErrorDto("Invalid actor user id."));
+
+        var actor = await users.GetById(request.ActorUserId);
+        if (actor is null)
+            return TypedResults.NotFound(new PortalErrorDto("User not found."));
+        if (!actor.Role.HasPortalAccess())
+            return TypedResults.Json(
+                new PortalErrorDto("Only staff can send area chat."),
+                statusCode: StatusCodes.Status403Forbidden
+            );
+        if (!await AreaExistsAsync(db, request.MapId, request.ChannelId, ct))
+            return TypedResults.BadRequest(
+                new PortalErrorDto("That map or channel does not exist.")
+            );
+
+        var message = NormalizeChatMessage(request.Message);
+        if (string.IsNullOrWhiteSpace(message))
+            return TypedResults.BadRequest(new PortalErrorDto("Message is required."));
+        if (message.Contains('\0') || message.Length > AreaChatDelivery.MaxMessageLength)
+            return TypedResults.BadRequest(new PortalErrorDto("Message is too long."));
+
+        var speaker = $"Admin({actor.Id})";
+        if (Encoding.UTF8.GetByteCount(message) > SystemNotice.MaxLineBytes)
+            return TypedResults.BadRequest(new PortalErrorDto("Message is too long."));
+
+        var row = new ChatMessage
+        {
+            Kind = ChatLogKind.Public,
+            UserId = actor.Id,
+            CharacterId = 0,
+            CharacterName = speaker,
+            Message = message,
+            DistId = AreaChatDelivery.ChatDistId,
+            MapId = request.MapId,
+            ChannelId = request.ChannelId,
+            MyRoomId = request.RoomId > 0 ? request.RoomId : null,
+        };
+        await chatLog.AddAsync(row, ct);
+
+        var delivered = await AreaChatDelivery.SendAsync(
+            state,
+            request.MapId,
+            request.ChannelId,
+            message,
+            request.RoomId,
+            ct
+        );
+        loggerFactory
+            .CreateLogger("PortalAreaChat")
+            .LogInformation(
+                "Portal staff {UserId} sent area chat on map {MapId} channel {ChannelId} room {RoomId} to {Delivered} players",
+                actor.Id,
+                request.MapId,
+                request.ChannelId,
+                request.RoomId,
+                delivered
+            );
+        return TypedResults.Ok(new PortalSendAreaChatResultDto(row.Id, delivered));
+    }
+
+    private static async Task<bool> AreaExistsAsync(
+        MainContext db,
+        uint mapId,
+        int channelId,
+        CancellationToken ct
+    )
+    {
+        if (mapId == 0 || channelId <= 0)
+            return false;
+        var mapExists = await db.Maps.AsNoTracking().AnyAsync(map => map.MapId == (long)mapId, ct);
+        if (!mapExists)
+            return false;
+        return await db
+            .Channels.AsNoTracking()
+            .AnyAsync(channel => channel.ChannelNum == channelId, ct);
+    }
+
+    private static PortalAreaPlayerDto[] ListPlayers(
+        SharedState state,
+        uint mapId,
+        int channelId,
+        uint roomId
+    ) =>
+        state
+            .GetAreaSessions(mapId, channelId)
+            .Where(session =>
+                session.IsAuthenticated && session.UserId > 0 && session.MyRoomId == roomId
+            )
+            .GroupBy(session => session.UserId)
+            .Select(group => group.First())
+            .Select(session => new PortalAreaPlayerDto(session.UserId, PlayerName(session)))
+            .OrderBy(player => player.Name, StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+
+    private static string PlayerName(IPlayerSession session)
+    {
+        var character = session.Character?.Name?.Trim();
+        if (!string.IsNullOrWhiteSpace(character))
+            return character;
+        var username = session.User?.Username?.Trim();
+        return string.IsNullOrWhiteSpace(username) ? $"User {session.UserId}" : username;
+    }
+
+    private static string NormalizeChatMessage(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+            return string.Empty;
+        var collapsed = string.Join(
+            ' ',
+            raw.Split(['\r', '\n', '\t'], StringSplitOptions.RemoveEmptyEntries)
+        );
+        return collapsed.Trim();
+    }
+
+    private static PortalAreaChatMessageDto MapAreaChat(ChatMessage row) =>
+        new(
+            row.Id,
+            row.UserId,
+            row.CharacterId,
+            row.CharacterId == 0 ? $"Admin({row.UserId})" : row.CharacterName,
+            row.Message,
+            row.Rejected,
+            row.Toxicity,
+            row.CreatedAt
+        );
 
     private static PortalChatMessageDto MapChat(ChatMessage row) =>
         new(

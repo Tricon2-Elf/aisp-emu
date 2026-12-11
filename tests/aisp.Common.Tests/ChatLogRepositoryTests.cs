@@ -256,4 +256,75 @@ public sealed class ChatLogRepositoryTests
         );
         Assert.Equal(["recent", "placard comment"], items.Select(x => x.Message).ToArray());
     }
+
+    [Fact]
+    public async Task ListPublicOnMapAsync_ReturnsNewestPublicChatOnThatMapThenNewerRows()
+    {
+        var (connection, options) = TestDb.CreateInMemoryMainContext();
+        await using var _ = connection;
+        await using var db = new MainContext(options);
+        var repo = new ChatLogRepository(db);
+
+        async Task<long> Add(string message, uint mapId, int channelId, ChatLogKind kind)
+        {
+            var row = new ChatMessage
+            {
+                Kind = kind,
+                UserId = 1,
+                CharacterId = 1,
+                CharacterName = "a",
+                Message = message,
+                MapId = mapId,
+                ChannelId = channelId,
+            };
+            await repo.AddAsync(row, TestContext.Current.CancellationToken);
+            return row.Id;
+        }
+
+        await Add("other map", 10010100, 1, ChatLogKind.Public);
+        await Add("circle", 10990100, 1, ChatLogKind.Circle);
+        var first = await Add("first", 10990100, 1, ChatLogKind.Public);
+        var second = await Add("second", 10990100, 1, ChatLogKind.Public);
+        await Add("other channel", 10990100, 2, ChatLogKind.Public);
+        var third = await Add("third", 10990100, 1, ChatLogKind.Public);
+
+        var latest = await repo.ListPublicOnMapAsync(
+            10990100,
+            1,
+            take: 2,
+            ct: TestContext.Current.CancellationToken
+        );
+        Assert.Equal(["second", "third"], latest.Select(x => x.Message).ToArray());
+
+        var newer = await repo.ListPublicOnMapAsync(
+            10990100,
+            1,
+            take: 10,
+            afterId: second,
+            ct: TestContext.Current.CancellationToken
+        );
+        Assert.Equal(["third"], newer.Select(x => x.Message).ToArray());
+        Assert.True(third > first);
+
+        var roomRow = new ChatMessage
+        {
+            Kind = ChatLogKind.Public,
+            UserId = 1,
+            CharacterId = 1,
+            CharacterName = "a",
+            Message = "in room",
+            MapId = 10990100,
+            ChannelId = 1,
+            MyRoomId = 7,
+        };
+        await repo.AddAsync(roomRow, TestContext.Current.CancellationToken);
+        var inRoom = await repo.ListPublicOnMapAsync(
+            10990100,
+            1,
+            take: 10,
+            roomId: 7,
+            ct: TestContext.Current.CancellationToken
+        );
+        Assert.Equal(["in room"], inRoom.Select(x => x.Message).ToArray());
+    }
 }

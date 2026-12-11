@@ -41,6 +41,20 @@ public interface IChatLogRepository
         int take,
         CancellationToken ct = default
     );
+
+    /// <summary>
+    /// Public chat on one map and channel, oldest first. Without <paramref name="afterId"/>,
+    /// returns the newest <paramref name="take"/> rows. With it, returns rows newer than that id.
+    /// When <paramref name="roomId"/> is set, only chat from that My Room is returned.
+    /// </summary>
+    Task<IReadOnlyList<ChatMessage>> ListPublicOnMapAsync(
+        uint mapId,
+        int channelId,
+        int take,
+        long? afterId = null,
+        uint? roomId = null,
+        CancellationToken ct = default
+    );
 }
 
 public sealed class ChatLogRepository(MainContext db, IChatToxicityClassifier? toxicity = null)
@@ -172,6 +186,37 @@ public sealed class ChatLogRepository(MainContext db, IChatToxicityClassifier? t
             .Take(pageSize)
             .ToListAsync(ct);
 
+        newest.Reverse();
+        return newest;
+    }
+
+    public async Task<IReadOnlyList<ChatMessage>> ListPublicOnMapAsync(
+        uint mapId,
+        int channelId,
+        int take,
+        long? afterId = null,
+        uint? roomId = null,
+        CancellationToken ct = default
+    )
+    {
+        var pageSize = Math.Clamp(take, 1, MaxPageSize);
+        var query = db
+            .ChatMessages.AsNoTracking()
+            .Where(x =>
+                x.Kind == ChatLogKind.Public && x.MapId == mapId && x.ChannelId == channelId
+            );
+        if (roomId is uint room)
+            query = query.Where(x => x.MyRoomId == room);
+        if (afterId is long id)
+        {
+            return await query
+                .Where(x => x.Id > id)
+                .OrderBy(x => x.Id)
+                .Take(pageSize)
+                .ToListAsync(ct);
+        }
+
+        var newest = await query.OrderByDescending(x => x.Id).Take(pageSize).ToListAsync(ct);
         newest.Reverse();
         return newest;
     }

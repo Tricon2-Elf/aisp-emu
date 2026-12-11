@@ -1,0 +1,157 @@
+@page "/admin/chat"
+@model aisp.Portal.Pages.Admin.ChatModel
+@{
+    ViewData["Title"] = "Area chat";
+    Layout = "/Pages/Shared/_Layout.cshtml";
+    var mapGroups = Model.Maps.GroupBy(map => string.IsNullOrWhiteSpace(map.Island) ? "Other" : map.Island);
+}
+<header class="account-hero gap-3 mb-4">
+    <div>
+        <span class="eyebrow">Administration</span>
+        <h1 class="portal-title mb-1">Area chat</h1>
+    </div>
+    <form method="get" class="area-chat-location" role="search">
+        <div>
+            <label class="form-label" for="area-map">Map</label>
+            <select id="area-map" class="form-select" name="area" onchange="this.form.submit()">
+                <option value="">Choose a map</option>
+                @foreach (var group in mapGroups)
+                {
+                    <optgroup label="@group.Key">
+                        @foreach (var map in group)
+                        {
+                            <option value="@($"{map.MapId}:{map.RoomId}")" selected="@(Model.MapId == map.MapId && Model.RoomId == map.RoomId ? "selected" : null)">@map.Name (@map.PlayerCount)</option>
+                        }
+                    </optgroup>
+                }
+            </select>
+        </div>
+    </form>
+</header>
+@if (!string.IsNullOrWhiteSpace(Model.StatusMessage))
+{
+    <div class="alert @(Model.StatusIsError ? "alert-danger" : "alert-success")" role="status">@Model.StatusMessage</div>
+}
+@if (!Model.Watching)
+{
+    <section class="character-card">
+        <p class="empty-state mb-0">@(Model.Maps.Count == 0 ? "No players are on a map right now." : "Choose a map to watch chat and send messages.")</p>
+    </section>
+}
+else
+{
+    <section class="character-card area-chat-card" id="area-chat" data-map-id="@Model.MapId" data-channel-id="@Model.ChannelId" data-room-id="@Model.RoomId" data-after-id="@(Model.Messages.Count == 0 ? 0 : Model.Messages[^1].Id)">
+        <div class="section-heading">
+            <div>
+                <span class="eyebrow">Live</span>
+                <h2>@(Model.Maps.FirstOrDefault(map => map.MapId == Model.MapId && map.RoomId == Model.RoomId)?.Name ?? $"Map {Model.MapId}")</h2>
+            </div>
+            <span class="section-count" id="area-chat-count">@Model.PlayerCount player@(Model.PlayerCount == 1 ? "" : "s")</span>
+        </div>
+        <div class="area-chat-body">
+        <div class="area-chat-main">
+        @if (Model.Messages.Count == 0)
+        {
+            <p class="empty-state" id="area-chat-empty">No public chat on this map yet.</p>
+        }
+        <ol class="area-chat-log" id="area-chat-log">
+            @foreach (var message in Model.Messages)
+            {
+                <li class="area-chat-line@(message.Rejected ? " area-chat-rejected" : null)@(message.Toxicity ? " area-chat-toxic" : null)" data-id="@message.Id">
+                    <time datetime="@message.CreatedAt.ToString("o")">@message.CreatedAt.ToString("yyyy-MM-dd HH:mm:ss")</time>
+                    @if (message.UserId > 0)
+                    {
+                        <a class="user-link" href="/admin/users/@message.UserId">@(string.IsNullOrWhiteSpace(message.CharacterName) ? "Unknown" : message.CharacterName)</a>
+                    }
+                    else
+                    {
+                        <span class="user-link">@(string.IsNullOrWhiteSpace(message.CharacterName) ? "Unknown" : message.CharacterName)</span>
+                    }
+                    <p>@message.Message</p>
+                </li>
+            }
+        </ol>
+        <form method="post" asp-page-handler="Send" class="area-chat-compose">
+            <input type="hidden" name="mapId" value="@Model.MapId" />
+            <input type="hidden" name="roomId" value="@Model.RoomId" />
+            <label class="visually-hidden" for="area-chat-message">Message</label>
+            <input id="area-chat-message" class="form-control" name="message" value="@Model.Draft" maxlength="@aisp.Common.Game.AreaChatDelivery.MaxMessageLength" autocomplete="off" placeholder="Message players on this map" required />
+            <button class="btn btn-primary px-4" type="submit">Send</button>
+        </form>
+        </div>
+        <aside class="area-chat-players" aria-label="Players on this map">
+            <h3>Players</h3>
+            <ul id="area-chat-players">
+                @foreach (var player in Model.Players)
+                {
+                    <li><a class="user-link" href="/admin/users/@player.UserId">@player.Name</a></li>
+                }
+            </ul>
+            <p class="empty-state" id="area-chat-players-empty" @(Model.Players.Count == 0 ? null : "hidden")>Nobody is here.</p>
+        </aside>
+        </div>
+    </section>
+    <script>
+        (() => {
+            const root = document.getElementById("area-chat");
+            const log = document.getElementById("area-chat-log");
+            const empty = document.getElementById("area-chat-empty");
+            const players = document.getElementById("area-chat-players");
+            const playersEmpty = document.getElementById("area-chat-players-empty");
+            const count = document.getElementById("area-chat-count");
+            if (!root || !log) return;
+            const mapId = root.dataset.mapId;
+            const channelId = root.dataset.channelId;
+            const roomId = root.dataset.roomId || "0";
+            let afterId = Number(root.dataset.afterId || "0");
+            const stickToBottom = () => log.scrollHeight - log.scrollTop - log.clientHeight < 48;
+            log.scrollTop = log.scrollHeight;
+
+            const escapeHtml = (value) =>
+                String(value).replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]);
+            const formatTime = (iso) => {
+                const date = new Date(iso);
+                if (Number.isNaN(date.getTime())) return "";
+                const pad = (n) => String(n).padStart(2, "0");
+                return `${date.getUTCFullYear()}-${pad(date.getUTCMonth() + 1)}-${pad(date.getUTCDate())} ${pad(date.getUTCHours())}:${pad(date.getUTCMinutes())}:${pad(date.getUTCSeconds())}`;
+            };
+            const append = (message) => {
+                const follow = stickToBottom();
+                const line = document.createElement("li");
+                line.className = "area-chat-line" + (message.rejected ? " area-chat-rejected" : "") + (message.toxicity ? " area-chat-toxic" : "");
+                line.dataset.id = String(message.id);
+                const name = message.characterName && message.characterName.trim() ? message.characterName : "Unknown";
+                const speaker = message.userId > 0
+                    ? `<a class="user-link" href="/admin/users/${message.userId}">${escapeHtml(name)}</a>`
+                    : `<span class="user-link">${escapeHtml(name)}</span>`;
+                line.innerHTML = `<time datetime="${escapeHtml(message.createdAt)}">${formatTime(message.createdAt)}</time>${speaker}<p>${escapeHtml(message.message)}</p>`;
+                log.append(line);
+                empty?.remove();
+                if (follow) log.scrollTop = log.scrollHeight;
+                if (message.id > afterId) afterId = message.id;
+            };
+
+            const renderPlayers = (list) => {
+                if (!players) return;
+                const rows = Array.isArray(list) ? list : [];
+                players.innerHTML = rows.map((player) => `<li><a class="user-link" href="/admin/users/${player.userId}">${escapeHtml(player.name)}</a></li>`).join("");
+                if (playersEmpty) playersEmpty.hidden = rows.length > 0;
+                if (count) count.textContent = `${rows.length} player${rows.length === 1 ? "" : "s"}`;
+            };
+            const poll = async () => {
+                if (document.hidden) return;
+                try {
+                    const response = await fetch(`/admin/chat?handler=Messages&mapId=${mapId}&channelId=${channelId}&roomId=${roomId}&afterId=${afterId}`, { headers: { "Accept": "application/json" } });
+                    if (!response.ok) return;
+                    const page = await response.json();
+                    const messages = Array.isArray(page) ? page : page.messages;
+                    for (const message of messages ?? []) append(message);
+                    if (!Array.isArray(page)) renderPlayers(page.players);
+                } catch {
+                    // The next poll retries. A failed refresh should not interrupt composing a message.
+                }
+            };
+            setInterval(poll, 3000);
+        })();
+    </script>
+}

@@ -124,4 +124,33 @@ internal sealed class CapturingChatLog : IChatLogRepository
             .ToList();
         return Task.FromResult<IReadOnlyList<ChatMessage>>(items);
     }
+
+    public Task<IReadOnlyList<ChatMessage>> ListPublicOnMapAsync(
+        uint mapId,
+        int channelId,
+        int take,
+        long? afterId = null,
+        uint? roomId = null,
+        CancellationToken ct = default
+    )
+    {
+        var pageSize = Math.Clamp(take, 1, 500);
+        var query = Entries.Where(x =>
+            x.Kind == ChatLogKind.Public && x.MapId == mapId && x.ChannelId == channelId
+        );
+        if (roomId is uint room)
+            query = query.Where(x => x.MyRoomId == room);
+        List<ChatMessage> items;
+        if (afterId is long id)
+        {
+            items = query.Where(x => x.Id > id).OrderBy(x => x.Id).Take(pageSize).ToList();
+        }
+        else
+        {
+            items = query.OrderByDescending(x => x.Id).Take(pageSize).ToList();
+            items.Reverse();
+        }
+
+        return Task.FromResult<IReadOnlyList<ChatMessage>>(items);
+    }
 }

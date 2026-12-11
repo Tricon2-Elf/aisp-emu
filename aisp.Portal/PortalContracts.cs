@@ -236,6 +236,51 @@ public sealed record PortalReportChatMessageDto(
     string ToxicityReason
 );
 
+public sealed record PortalMapOptionDto(
+    uint MapId,
+    string Island,
+    string Name,
+    int PlayerCount,
+    uint RoomId
+);
+
+public sealed record PortalChannelOptionDto(int ChannelId);
+
+public sealed record PortalAreaOptionsDto(
+    IReadOnlyList<PortalMapOptionDto> Maps,
+    IReadOnlyList<PortalChannelOptionDto> Channels
+);
+
+public sealed record PortalAreaChatMessageDto(
+    long Id,
+    int UserId,
+    int CharacterId,
+    string CharacterName,
+    string Message,
+    bool Rejected,
+    bool Toxicity,
+    DateTime CreatedAt
+);
+
+public sealed record PortalAreaPlayerDto(int UserId, string Name);
+
+public sealed record PortalAreaChatPageDto(
+    IReadOnlyList<PortalAreaChatMessageDto> Messages,
+    int PlayerCount,
+    IReadOnlyList<PortalAreaPlayerDto> Players
+);
+
+public sealed record PortalSendAreaChatRequest(
+    int ActorUserId,
+    uint MapId,
+    int ChannelId,
+    [property: Required, StringLength(AreaChatDelivery.MaxMessageLength, MinimumLength = 1)]
+        string Message,
+    uint RoomId = 0
+);
+
+public sealed record PortalSendAreaChatResultDto(long Id, int Delivered);
+
 public sealed record PortalReportDetailDto(
     long Id,
     DateTime CreatedAt,

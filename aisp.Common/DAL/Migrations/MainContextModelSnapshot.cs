@@ -442,6 +442,9 @@ namespace aisp.Common.DAL.Migrations
                         .HasMaxLength(1024)
                         .HasColumnType("TEXT");
 
+                    b.Property<uint?>("MyRoomId")
+                        .HasColumnType("INTEGER");
+
                     b.Property<bool>("Rejected")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER")

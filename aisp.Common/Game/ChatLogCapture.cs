@@ -30,7 +30,11 @@ public static class ChatLogCapture
             CircleId = circleId,
             MapId = area?.MapId ?? (session.MapId == 0 ? null : session.MapId),
             ChannelId = area?.ChannelId ?? (session.ChannelId == 0 ? null : session.ChannelId),
+            MyRoomId = RoomOf(area ?? session),
             Rejected = rejected,
         };
     }
+
+    private static uint? RoomOf(IPlayerSession session) =>
+        MyRoomInfo.IsMyRoomMap(session.MapId) && session.MyRoomId != 0 ? session.MyRoomId : null;
 }

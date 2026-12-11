@@ -20,6 +20,9 @@ public sealed class ChatMessage
     public int? CircleId { get; set; }
     public uint? MapId { get; set; }
     public int? ChannelId { get; set; }
+
+    /// <summary>Set for chat spoken inside a My Room. Public maps leave this empty.</summary>
+    public uint? MyRoomId { get; set; }
     public bool Rejected { get; set; }
     public bool Toxicity { get; set; }
     public string ToxicityReason { get; set; } = string.Empty;
