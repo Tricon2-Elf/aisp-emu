@@ -36,7 +36,7 @@ public static class VceCodec
         ArgumentOutOfRangeException.ThrowIfLessThan(maxFrameSize, PacketHeaderSize);
 
         var frames = new List<byte[]>();
-        for (var start = 0; start < packets.Count;)
+        for (var start = 0; start < packets.Count; )
         {
             var end = start;
             var frameSize = 0;
@@ -80,7 +80,11 @@ public static class VceCodec
         return frames;
     }
 
-    private static void WritePacketData(Span<byte> destination, PacketType type, ReadOnlySpan<byte> payload)
+    private static void WritePacketData(
+        Span<byte> destination,
+        PacketType type,
+        ReadOnlySpan<byte> payload
+    )
     {
         destination[0] = PacketDataHeaderPrefix;
         BinaryPrimitives.WriteUInt32LittleEndian(

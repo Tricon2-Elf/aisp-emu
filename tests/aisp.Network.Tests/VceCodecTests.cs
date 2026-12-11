@@ -58,10 +58,7 @@ public class VceCodecTests
     public void EncodePacketDataFrames_EmitsOversizedPacketAloneAfterFlushingCurrent()
     {
         var small = (PacketType.TalkForwardNotify, new byte[10]);
-        var oversized = (
-            PacketType.ItemGetBaseListResponse,
-            new byte[VceCodec.MaxChunkSize]
-        );
+        var oversized = (PacketType.ItemGetBaseListResponse, new byte[VceCodec.MaxChunkSize]);
         var encodedSmall = VceCodec.EncodePacketData(small.Item1, small.Item2);
         var encodedOversized = VceCodec.EncodePacketData(oversized.Item1, oversized.Item2);
         Assert.True(encodedOversized.Length > VceCodec.MaxChunkSize);

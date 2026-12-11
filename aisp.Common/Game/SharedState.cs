@@ -23,7 +23,10 @@ public class SharedState
     > _roboLastMovement = new();
 
     private readonly ConcurrentDictionary<Guid, int> _circleChatSessions = new();
-    private readonly ConcurrentDictionary<(Guid ConnectionId, int CircleId, long JoinedAtTicks), byte> _circleChatHistoryReplays = new();
+    private readonly ConcurrentDictionary<
+        (Guid ConnectionId, int CircleId, long JoinedAtTicks),
+        byte
+    > _circleChatHistoryReplays = new();
     private readonly ConcurrentDictionary<int, ActivePlacardComment> _activePlacardComments = new();
     private readonly object _friendLinkPlacardLock = new();
     private readonly Dictionary<uint, ActiveFriendLinkPlacard> _friendLinkPlacardsById = [];

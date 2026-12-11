@@ -234,7 +234,8 @@ public sealed class ModerationService(
                 );
             }
         }
-        catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
+        catch (Exception ex)
+            when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
         {
             // HttpClient.Timeout cancels with TaskCanceledException after the ticket is saved.
             // A cancellation requested by the caller still propagates.

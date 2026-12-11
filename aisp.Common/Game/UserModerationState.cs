@@ -23,9 +23,7 @@ public static class UserModerationState
     public static bool ShouldClearExpiredBan(User user, DateTime? utcNow = null)
     {
         utcNow ??= DateTime.UtcNow;
-        return user.IsBanned
-            && user.BannedUntil is not null
-            && user.BannedUntil <= utcNow;
+        return user.IsBanned && user.BannedUntil is not null && user.BannedUntil <= utcNow;
     }
 
     public static async Task<User?> PrepareUserForGameLoginAsync(

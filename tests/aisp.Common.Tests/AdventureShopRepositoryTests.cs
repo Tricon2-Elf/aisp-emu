@@ -32,7 +32,13 @@ public sealed class AdventureShopRepositoryTests
         int genre = 0
     )
     {
-        await new AdventureWorkRepository(db).RegisterAsync(author.Id, 1, workId, 1, TestContext.Current.CancellationToken);
+        await new AdventureWorkRepository(db).RegisterAsync(
+            author.Id,
+            1,
+            workId,
+            1,
+            TestContext.Current.CancellationToken
+        );
         var started = await shop.BeginUploadAsync(
             author.Id,
             1,
@@ -42,12 +48,26 @@ public sealed class AdventureShopRepositoryTests
         );
         Assert.NotNull(started);
         var scriptId = started.Value.Listing.ScriptId;
-        Assert.NotNull(await shop.RedeemUploadTicketAsync(started.Value.Ticket, TestContext.Current.CancellationToken));
+        Assert.NotNull(
+            await shop.RedeemUploadTicketAsync(
+                started.Value.Ticket,
+                TestContext.Current.CancellationToken
+            )
+        );
         Assert.Equal(
             AdventureStoreOutcome.Stored,
-            await shop.StoreContentAsync(scriptId, "ADV0"u8.ToArray(), [], ct: TestContext.Current.CancellationToken)
+            await shop.StoreContentAsync(
+                scriptId,
+                "ADV0"u8.ToArray(),
+                [],
+                ct: TestContext.Current.CancellationToken
+            )
         );
-        var listing = await shop.ConfirmUploadAsync(author.Id, scriptId, TestContext.Current.CancellationToken);
+        var listing = await shop.ConfirmUploadAsync(
+            author.Id,
+            scriptId,
+            TestContext.Current.CancellationToken
+        );
         Assert.NotNull(listing);
         return listing;
     }
@@ -66,14 +86,39 @@ public sealed class AdventureShopRepositoryTests
 
             Assert.Equal(
                 AdventureBuyOutcome.OwnListing,
-                (await shop.BuyAsync(author.Id, 1, listing.ScriptId, 1000, 70, TestContext.Current.CancellationToken)).Outcome
+                (
+                    await shop.BuyAsync(
+                        author.Id,
+                        1,
+                        listing.ScriptId,
+                        1000,
+                        70,
+                        TestContext.Current.CancellationToken
+                    )
+                ).Outcome
             );
             Assert.Equal(
                 AdventureBuyOutcome.PriceMismatch,
-                (await shop.BuyAsync(buyer.Id, 2, listing.ScriptId, 999, 70, TestContext.Current.CancellationToken)).Outcome
+                (
+                    await shop.BuyAsync(
+                        buyer.Id,
+                        2,
+                        listing.ScriptId,
+                        999,
+                        70,
+                        TestContext.Current.CancellationToken
+                    )
+                ).Outcome
             );
 
-            var bought = await shop.BuyAsync(buyer.Id, 2, listing.ScriptId, 1000, 70, TestContext.Current.CancellationToken);
+            var bought = await shop.BuyAsync(
+                buyer.Id,
+                2,
+                listing.ScriptId,
+                1000,
+                70,
+                TestContext.Current.CancellationToken
+            );
             Assert.Equal(AdventureBuyOutcome.Bought, bought.Outcome);
             Assert.Equal(500, bought.AiPoints);
             Assert.NotNull(bought.Purchase);
@@ -81,7 +126,16 @@ public sealed class AdventureShopRepositoryTests
 
             Assert.Equal(
                 AdventureBuyOutcome.AlreadyOwned,
-                (await shop.BuyAsync(buyer.Id, 2, listing.ScriptId, 1000, 70, TestContext.Current.CancellationToken)).Outcome
+                (
+                    await shop.BuyAsync(
+                        buyer.Id,
+                        2,
+                        listing.ScriptId,
+                        1000,
+                        70,
+                        TestContext.Current.CancellationToken
+                    )
+                ).Outcome
             );
             Assert.Equal(
                 AdventureBuyOutcome.InsufficientFunds,
@@ -97,16 +151,41 @@ public sealed class AdventureShopRepositoryTests
                 ).Outcome
             );
 
-            var history = await shop.GetHistoryAsync(buyer.Id, 50, TestContext.Current.CancellationToken);
+            var history = await shop.GetHistoryAsync(
+                buyer.Id,
+                50,
+                TestContext.Current.CancellationToken
+            );
             Assert.Equal(listing.ScriptId, Assert.Single(history).ScriptId);
             Assert.Equal("Work 1", history[0].Listing.Title);
 
             // Nothing is collectable until the weekly cutoff passes the purchase.
-            var before = await shop.GetBalancesAsync(author.Id, TestContext.Current.CancellationToken);
+            var before = await shop.GetBalancesAsync(
+                author.Id,
+                TestContext.Current.CancellationToken
+            );
             Assert.Equal(new AdventureSalesBalances(0, 700), before);
-            Assert.Equal(0, await shop.SettleAsync(DateTime.UtcNow.AddDays(-1), TestContext.Current.CancellationToken));
-            Assert.Equal(1, await shop.SettleAsync(DateTime.UtcNow.AddMinutes(1), TestContext.Current.CancellationToken));
-            Assert.Equal(0, await shop.SettleAsync(DateTime.UtcNow.AddMinutes(1), TestContext.Current.CancellationToken));
+            Assert.Equal(
+                0,
+                await shop.SettleAsync(
+                    DateTime.UtcNow.AddDays(-1),
+                    TestContext.Current.CancellationToken
+                )
+            );
+            Assert.Equal(
+                1,
+                await shop.SettleAsync(
+                    DateTime.UtcNow.AddMinutes(1),
+                    TestContext.Current.CancellationToken
+                )
+            );
+            Assert.Equal(
+                0,
+                await shop.SettleAsync(
+                    DateTime.UtcNow.AddMinutes(1),
+                    TestContext.Current.CancellationToken
+                )
+            );
             Assert.Equal(
                 new AdventureSalesBalances(700, 0),
                 await shop.GetBalancesAsync(author.Id, TestContext.Current.CancellationToken)
@@ -114,18 +193,48 @@ public sealed class AdventureShopRepositoryTests
 
             var paid = await shop.PayoutAsync(author.Id, TestContext.Current.CancellationToken);
             Assert.Equal((700, 700), paid);
-            Assert.Equal((0, 700), await shop.PayoutAsync(author.Id, TestContext.Current.CancellationToken));
+            Assert.Equal(
+                (0, 700),
+                await shop.PayoutAsync(author.Id, TestContext.Current.CancellationToken)
+            );
 
             // Download tickets go to the buyer and the author only.
-            Assert.NotNull(await shop.IssueDownloadTicketAsync(buyer.Id, listing.ScriptId, TestContext.Current.CancellationToken));
-            Assert.NotNull(await shop.IssueDownloadTicketAsync(author.Id, listing.ScriptId, TestContext.Current.CancellationToken));
+            Assert.NotNull(
+                await shop.IssueDownloadTicketAsync(
+                    buyer.Id,
+                    listing.ScriptId,
+                    TestContext.Current.CancellationToken
+                )
+            );
+            Assert.NotNull(
+                await shop.IssueDownloadTicketAsync(
+                    author.Id,
+                    listing.ScriptId,
+                    TestContext.Current.CancellationToken
+                )
+            );
             var stranger = await SeedUserAsync(db, "stranger");
-            Assert.Null(await shop.IssueDownloadTicketAsync(stranger.Id, listing.ScriptId, TestContext.Current.CancellationToken));
-            var ticket = await shop.IssueDownloadTicketAsync(buyer.Id, listing.ScriptId, TestContext.Current.CancellationToken);
-            var content = await shop.RedeemDownloadTicketAsync(ticket!, TestContext.Current.CancellationToken);
+            Assert.Null(
+                await shop.IssueDownloadTicketAsync(
+                    stranger.Id,
+                    listing.ScriptId,
+                    TestContext.Current.CancellationToken
+                )
+            );
+            var ticket = await shop.IssueDownloadTicketAsync(
+                buyer.Id,
+                listing.ScriptId,
+                TestContext.Current.CancellationToken
+            );
+            var content = await shop.RedeemDownloadTicketAsync(
+                ticket!,
+                TestContext.Current.CancellationToken
+            );
             Assert.NotNull(content);
             Assert.Equal("ADV0"u8.ToArray(), content.Script);
-            Assert.Null(await shop.RedeemDownloadTicketAsync(ticket!, TestContext.Current.CancellationToken));
+            Assert.Null(
+                await shop.RedeemDownloadTicketAsync(ticket!, TestContext.Current.CancellationToken)
+            );
             Assert.Equal(
                 1,
                 await db
@@ -136,9 +245,19 @@ public sealed class AdventureShopRepositoryTests
             );
 
             // Hiding history keeps the copy.
-            Assert.True(await shop.HideHistoryAsync(buyer.Id, listing.ScriptId, TestContext.Current.CancellationToken));
-            Assert.Empty(await shop.GetHistoryAsync(buyer.Id, 50, TestContext.Current.CancellationToken));
-            Assert.Single(await shop.GetDownloadListAsync(buyer.Id, TestContext.Current.CancellationToken));
+            Assert.True(
+                await shop.HideHistoryAsync(
+                    buyer.Id,
+                    listing.ScriptId,
+                    TestContext.Current.CancellationToken
+                )
+            );
+            Assert.Empty(
+                await shop.GetHistoryAsync(buyer.Id, 50, TestContext.Current.CancellationToken)
+            );
+            Assert.Single(
+                await shop.GetDownloadListAsync(buyer.Id, TestContext.Current.CancellationToken)
+            );
         }
         finally
         {
@@ -186,7 +305,16 @@ public sealed class AdventureShopRepositoryTests
             var buyer = await SeedUserAsync(db, "buyer", aiPoints: 1000);
             Assert.Equal(
                 AdventureBuyOutcome.Bought,
-                (await shop.BuyAsync(buyer.Id, 2, a.ScriptId, 300, 70, TestContext.Current.CancellationToken)).Outcome
+                (
+                    await shop.BuyAsync(
+                        buyer.Id,
+                        2,
+                        a.ScriptId,
+                        300,
+                        70,
+                        TestContext.Current.CancellationToken
+                    )
+                ).Outcome
             );
             (_, page) = await shop.SearchAsync(
                 new AdventureShopQuery(null, AdventureShopSort.MostBought, 0, 50),

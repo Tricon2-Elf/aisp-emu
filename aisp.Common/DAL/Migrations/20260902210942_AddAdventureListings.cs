@@ -16,7 +16,8 @@ namespace aisp.Common.DAL.Migrations
                 table: "Users",
                 type: "INTEGER",
                 nullable: false,
-                defaultValue: 0L);
+                defaultValue: 0L
+            );
 
             migrationBuilder.CreateTable(
                 name: "AdventureListings",
@@ -32,15 +33,23 @@ namespace aisp.Common.DAL.Migrations
                     Comment = table.Column<string>(type: "TEXT", maxLength: 768, nullable: false),
                     Price = table.Column<long>(type: "INTEGER", nullable: false),
                     ContentsPublic = table.Column<bool>(type: "INTEGER", nullable: false),
-                    Official = table.Column<bool>(type: "INTEGER", nullable: false, defaultValue: false),
+                    Official = table.Column<bool>(
+                        type: "INTEGER",
+                        nullable: false,
+                        defaultValue: false
+                    ),
                     ContentSize = table.Column<long>(type: "INTEGER", nullable: false),
                     Pages = table.Column<int>(type: "INTEGER", nullable: false),
                     State = table.Column<int>(type: "INTEGER", nullable: false),
                     SalesCount = table.Column<int>(type: "INTEGER", nullable: false),
                     DownloadCount = table.Column<int>(type: "INTEGER", nullable: false),
-                    CreatedAt = table.Column<DateTime>(type: "TEXT", nullable: false, defaultValueSql: "CURRENT_TIMESTAMP"),
+                    CreatedAt = table.Column<DateTime>(
+                        type: "TEXT",
+                        nullable: false,
+                        defaultValueSql: "CURRENT_TIMESTAMP"
+                    ),
                     ListedAt = table.Column<DateTime>(type: "TEXT", nullable: true),
-                    DelistedAt = table.Column<DateTime>(type: "TEXT", nullable: true)
+                    DelistedAt = table.Column<DateTime>(type: "TEXT", nullable: true),
                 },
                 constraints: table =>
                 {
@@ -50,14 +59,17 @@ namespace aisp.Common.DAL.Migrations
                         column: x => x.UserId,
                         principalTable: "Users",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Cascade);
-                });
+                        onDelete: ReferentialAction.Cascade
+                    );
+                }
+            );
 
             migrationBuilder.CreateTable(
                 name: "AdventureTickets",
                 columns: table => new
                 {
-                    Id = table.Column<int>(type: "INTEGER", nullable: false)
+                    Id = table
+                        .Column<int>(type: "INTEGER", nullable: false)
                         .Annotation("Sqlite:Autoincrement", true),
                     Token = table.Column<string>(type: "TEXT", maxLength: 40, nullable: false),
                     UserId = table.Column<int>(type: "INTEGER", nullable: false),
@@ -65,12 +77,13 @@ namespace aisp.Common.DAL.Migrations
                     Purpose = table.Column<int>(type: "INTEGER", nullable: false),
                     CreatedAt = table.Column<DateTime>(type: "TEXT", nullable: false),
                     ExpiresAt = table.Column<DateTime>(type: "TEXT", nullable: false),
-                    ConsumedAt = table.Column<DateTime>(type: "TEXT", nullable: true)
+                    ConsumedAt = table.Column<DateTime>(type: "TEXT", nullable: true),
                 },
                 constraints: table =>
                 {
                     table.PrimaryKey("PK_AdventureTickets", x => x.Id);
-                });
+                }
+            );
 
             migrationBuilder.CreateTable(
                 name: "AdventureListingContents",
@@ -78,7 +91,7 @@ namespace aisp.Common.DAL.Migrations
                 {
                     ScriptId = table.Column<long>(type: "INTEGER", nullable: false),
                     Script = table.Column<byte[]>(type: "BLOB", nullable: false),
-                    Datalist = table.Column<byte[]>(type: "BLOB", nullable: false)
+                    Datalist = table.Column<byte[]>(type: "BLOB", nullable: false),
                 },
                 constraints: table =>
                 {
@@ -88,24 +101,31 @@ namespace aisp.Common.DAL.Migrations
                         column: x => x.ScriptId,
                         principalTable: "AdventureListings",
                         principalColumn: "ScriptId",
-                        onDelete: ReferentialAction.Cascade);
-                });
+                        onDelete: ReferentialAction.Cascade
+                    );
+                }
+            );
 
             migrationBuilder.CreateTable(
                 name: "AdventurePurchases",
                 columns: table => new
                 {
-                    Id = table.Column<int>(type: "INTEGER", nullable: false)
+                    Id = table
+                        .Column<int>(type: "INTEGER", nullable: false)
                         .Annotation("Sqlite:Autoincrement", true),
                     ScriptId = table.Column<long>(type: "INTEGER", nullable: false),
                     BuyerUserId = table.Column<int>(type: "INTEGER", nullable: false),
                     BuyerCharacterId = table.Column<int>(type: "INTEGER", nullable: false),
                     Price = table.Column<long>(type: "INTEGER", nullable: false),
                     AuthorShare = table.Column<long>(type: "INTEGER", nullable: false),
-                    PurchasedAt = table.Column<DateTime>(type: "TEXT", nullable: false, defaultValueSql: "CURRENT_TIMESTAMP"),
+                    PurchasedAt = table.Column<DateTime>(
+                        type: "TEXT",
+                        nullable: false,
+                        defaultValueSql: "CURRENT_TIMESTAMP"
+                    ),
                     SettledAt = table.Column<DateTime>(type: "TEXT", nullable: true),
                     HiddenFromHistory = table.Column<bool>(type: "INTEGER", nullable: false),
-                    HiddenFromDownloads = table.Column<bool>(type: "INTEGER", nullable: false)
+                    HiddenFromDownloads = table.Column<bool>(type: "INTEGER", nullable: false),
                 },
                 constraints: table =>
                 {
@@ -115,70 +135,74 @@ namespace aisp.Common.DAL.Migrations
                         column: x => x.ScriptId,
                         principalTable: "AdventureListings",
                         principalColumn: "ScriptId",
-                        onDelete: ReferentialAction.Cascade);
+                        onDelete: ReferentialAction.Cascade
+                    );
                     table.ForeignKey(
                         name: "FK_AdventurePurchases_Users_BuyerUserId",
                         column: x => x.BuyerUserId,
                         principalTable: "Users",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Cascade);
-                });
+                        onDelete: ReferentialAction.Cascade
+                    );
+                }
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_AdventureListings_State_Genre",
                 table: "AdventureListings",
-                columns: new[] { "State", "Genre" });
+                columns: new[] { "State", "Genre" }
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_AdventureListings_UserId_WorkId",
                 table: "AdventureListings",
-                columns: new[] { "UserId", "WorkId" });
+                columns: new[] { "UserId", "WorkId" }
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_AdventurePurchases_BuyerUserId_ScriptId",
                 table: "AdventurePurchases",
-                columns: new[] { "BuyerUserId", "ScriptId" });
+                columns: new[] { "BuyerUserId", "ScriptId" }
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_AdventurePurchases_ScriptId",
                 table: "AdventurePurchases",
-                column: "ScriptId");
+                column: "ScriptId"
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_AdventurePurchases_SettledAt",
                 table: "AdventurePurchases",
-                column: "SettledAt");
+                column: "SettledAt"
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_AdventureTickets_ExpiresAt",
                 table: "AdventureTickets",
-                column: "ExpiresAt");
+                column: "ExpiresAt"
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_AdventureTickets_Token",
                 table: "AdventureTickets",
                 column: "Token",
-                unique: true);
+                unique: true
+            );
         }
 
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.DropTable(
-                name: "AdventureListingContents");
+            migrationBuilder.DropTable(name: "AdventureListingContents");
 
-            migrationBuilder.DropTable(
-                name: "AdventurePurchases");
+            migrationBuilder.DropTable(name: "AdventurePurchases");
 
-            migrationBuilder.DropTable(
-                name: "AdventureTickets");
+            migrationBuilder.DropTable(name: "AdventureTickets");
 
-            migrationBuilder.DropTable(
-                name: "AdventureListings");
+            migrationBuilder.DropTable(name: "AdventureListings");
 
-            migrationBuilder.DropColumn(
-                name: "AdventureSalesBalance",
-                table: "Users");
+            migrationBuilder.DropColumn(name: "AdventureSalesBalance", table: "Users");
         }
     }
 }

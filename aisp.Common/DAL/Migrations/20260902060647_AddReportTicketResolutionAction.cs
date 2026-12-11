@@ -15,15 +15,14 @@ namespace aisp.Common.DAL.Migrations
                 table: "ReportTickets",
                 type: "TEXT",
                 maxLength: 1024,
-                nullable: true);
+                nullable: true
+            );
         }
 
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.DropColumn(
-                name: "ResolutionAction",
-                table: "ReportTickets");
+            migrationBuilder.DropColumn(name: "ResolutionAction", table: "ReportTickets");
         }
     }
 }

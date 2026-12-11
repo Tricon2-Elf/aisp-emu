@@ -10,30 +10,23 @@ namespace aisp.Common.DAL.Migrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.RenameColumn(
-                name: "JobId",
-                table: "Robos",
-                newName: "NamePlate");
+            migrationBuilder.RenameColumn(name: "JobId", table: "Robos", newName: "NamePlate");
 
             migrationBuilder.AddColumn<uint>(
                 name: "NamePlate",
                 table: "Npcs",
                 type: "INTEGER",
                 nullable: false,
-                defaultValue: 4u);
+                defaultValue: 4u
+            );
         }
 
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.DropColumn(
-                name: "NamePlate",
-                table: "Npcs");
+            migrationBuilder.DropColumn(name: "NamePlate", table: "Npcs");
 
-            migrationBuilder.RenameColumn(
-                name: "NamePlate",
-                table: "Robos",
-                newName: "JobId");
+            migrationBuilder.RenameColumn(name: "NamePlate", table: "Robos", newName: "JobId");
         }
     }
 }

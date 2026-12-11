@@ -15,7 +15,8 @@ namespace aisp.Common.DAL.Migrations
                 table: "Characters",
                 type: "INTEGER",
                 nullable: false,
-                defaultValue: 0u);
+                defaultValue: 0u
+            );
 
             migrationBuilder.AddColumn<string>(
                 name: "UserStatusText",
@@ -23,19 +24,16 @@ namespace aisp.Common.DAL.Migrations
                 type: "TEXT",
                 maxLength: 49,
                 nullable: false,
-                defaultValue: "");
+                defaultValue: ""
+            );
         }
 
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.DropColumn(
-                name: "UserStatusIconId",
-                table: "Characters");
+            migrationBuilder.DropColumn(name: "UserStatusIconId", table: "Characters");
 
-            migrationBuilder.DropColumn(
-                name: "UserStatusText",
-                table: "Characters");
+            migrationBuilder.DropColumn(name: "UserStatusText", table: "Characters");
         }
     }
 }

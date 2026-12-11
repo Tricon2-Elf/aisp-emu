@@ -31,7 +31,11 @@ public sealed class ReportDetailModel(MsgPortalApiClient msgApi) : PageModel
         }
     }
 
-    public async Task<IActionResult> OnPostResolveAsync(long id, string action, CancellationToken ct)
+    public async Task<IActionResult> OnPostResolveAsync(
+        long id,
+        string action,
+        CancellationToken ct
+    )
     {
         ActorUserId = PortalAuthClaims.GetUserId(User);
         if (string.IsNullOrWhiteSpace(action))

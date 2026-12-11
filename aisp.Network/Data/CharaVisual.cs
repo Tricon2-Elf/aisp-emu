@@ -1,6 +1,5 @@
 ﻿namespace aisp.Network.Data;
 
-
 public class CharaVisual(
     BloodType bloodType,
     byte month,

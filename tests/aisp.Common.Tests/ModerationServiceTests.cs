@@ -3,8 +3,8 @@ using aisp.Common.DAL.Entities;
 using aisp.Common.DAL.Repositories;
 using aisp.Common.Game;
 using aisp.Common.Services;
-using aisp.Network;
 using aisp.Common.Tests.Support;
+using aisp.Network;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -48,7 +48,11 @@ public class ModerationServiceTests
             await SeedUsersAsync(options, actor, target);
 
             var service = CreateService(options);
-            var (error, _) = await service.BanAsync(1, "player", ct: TestContext.Current.CancellationToken);
+            var (error, _) = await service.BanAsync(
+                1,
+                "player",
+                ct: TestContext.Current.CancellationToken
+            );
 
             Assert.Equal(ModerationError.None, error);
             await using var db = new MainContext(options);
@@ -132,18 +136,29 @@ public class ModerationServiceTests
             var service = CreateService(options);
             Assert.Equal(
                 ModerationError.None,
-                await service.PromoteToModeratorAsync(1, "player", TestContext.Current.CancellationToken)
+                await service.PromoteToModeratorAsync(
+                    1,
+                    "player",
+                    TestContext.Current.CancellationToken
+                )
             );
             Assert.Equal(
                 ModerationError.None,
-                await service.DemoteFromModeratorAsync(1, "player", TestContext.Current.CancellationToken)
+                await service.DemoteFromModeratorAsync(
+                    1,
+                    "player",
+                    TestContext.Current.CancellationToken
+                )
             );
 
             await using var db = new MainContext(options);
             Assert.Equal(
                 UserRole.User,
                 (
-                    await db.Users.SingleAsync(u => u.Id == 2, TestContext.Current.CancellationToken)
+                    await db.Users.SingleAsync(
+                        u => u.Id == 2,
+                        TestContext.Current.CancellationToken
+                    )
                 ).Role
             );
         }
@@ -285,7 +300,12 @@ public class ModerationServiceTests
 
     private static User CreateUser(int id, string username, UserRole role)
     {
-        var user = new User { Id = id, Username = username, Role = role };
+        var user = new User
+        {
+            Id = id,
+            Username = username,
+            Role = role,
+        };
         user.SetPassword("pw");
         return user;
     }
@@ -305,7 +325,10 @@ public class ModerationServiceTests
         var state = new SharedState();
         return new ModerationService(
             new UserRepository(new MainContext(options)),
-            new CharacterRepository(new MainContext(options), NullLogger<CharacterRepository>.Instance),
+            new CharacterRepository(
+                new MainContext(options),
+                NullLogger<CharacterRepository>.Instance
+            ),
             new CircleRepository(new MainContext(options)),
             new MainContext(options),
             state,
@@ -329,7 +352,9 @@ public class ModerationServiceTests
             await service.SyncAllStaffCirclesAsync(TestContext.Current.CancellationToken);
 
             await using var db = new MainContext(options);
-            var circle = Assert.Single(db.Circles.Where(c => c.Name == ModerationService.ModeratorsCircleName));
+            var circle = Assert.Single(
+                db.Circles.Where(c => c.Name == ModerationService.ModeratorsCircleName)
+            );
             Assert.Equal(100, circle.LeaderCharacterId);
             var members = db.CircleMembers.Where(member => member.CircleId == circle.Id).ToList();
             Assert.Equal(2, members.Count);
@@ -363,10 +388,15 @@ public class ModerationServiceTests
                 await db.SaveChangesAsync(TestContext.Current.CancellationToken);
             }
 
-            await service.SyncModeratorsCircleForUserAsync(2, TestContext.Current.CancellationToken);
+            await service.SyncModeratorsCircleForUserAsync(
+                2,
+                TestContext.Current.CancellationToken
+            );
 
             await using var verifyDb = new MainContext(options);
-            var circle = verifyDb.Circles.Single(c => c.Name == ModerationService.ModeratorsCircleName);
+            var circle = verifyDb.Circles.Single(c =>
+                c.Name == ModerationService.ModeratorsCircleName
+            );
             Assert.False(
                 verifyDb.CircleMembers.Any(member =>
                     member.CircleId == circle.Id && member.CharacterId == 200

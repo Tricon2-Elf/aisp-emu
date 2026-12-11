@@ -156,7 +156,12 @@ public class UserAdminServiceTests
             state,
             NullLogger<ModerationService>.Instance
         );
-        return new UserAdminService(userRepo, moderation, state, NullLogger<UserAdminService>.Instance);
+        return new UserAdminService(
+            userRepo,
+            moderation,
+            state,
+            NullLogger<UserAdminService>.Instance
+        );
     }
 
     [Fact]
@@ -353,7 +358,9 @@ public class UserAdminServiceTests
         var userRepo = new Mock<IUserRepository>();
         userRepo.Setup(r => r.GetByUsernameAsync("onlineuser")).ReturnsAsync(user);
         userRepo
-            .Setup(r => r.SetKickedUntilAsync(42, It.IsAny<DateTime?>(), It.IsAny<CancellationToken>()))
+            .Setup(r =>
+                r.SetKickedUntilAsync(42, It.IsAny<DateTime?>(), It.IsAny<CancellationToken>())
+            )
             .Returns(Task.CompletedTask);
 
         var state = new SharedState();

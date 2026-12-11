@@ -1,6 +1,6 @@
+using aisp.Common.DAL;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
-using aisp.Common.DAL;
 
 #nullable disable
 

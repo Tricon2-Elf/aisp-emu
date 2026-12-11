@@ -76,7 +76,13 @@ public sealed class AdventureHttpEndpointsTests
             db.Users.Add(user);
             await db.SaveChangesAsync(TestContext.Current.CancellationToken);
             // One sheet bought; the manuscript below has two PAGEHEADERs.
-            await new AdventureWorkRepository(db).RegisterAsync(user.Id, 1, 3, 1, TestContext.Current.CancellationToken);
+            await new AdventureWorkRepository(db).RegisterAsync(
+                user.Id,
+                1,
+                3,
+                1,
+                TestContext.Current.CancellationToken
+            );
             var shop = new AdventureShopRepository(db);
             var started = await shop.BeginUploadAsync(
                 user.Id,
@@ -110,7 +116,12 @@ public sealed class AdventureHttpEndpointsTests
 
             Assert.Contains("status=\"fail\"", body);
             Assert.Contains("<code>7</code>", body);
-            Assert.False(await db.AdventureListingContents.AnyAsync(c => c.ScriptId == scriptId, TestContext.Current.CancellationToken));
+            Assert.False(
+                await db.AdventureListingContents.AnyAsync(
+                    c => c.ScriptId == scriptId,
+                    TestContext.Current.CancellationToken
+                )
+            );
             // The listing keeps the page count it was given from the work.
             Assert.Equal(
                 1,
@@ -138,7 +149,13 @@ public sealed class AdventureHttpEndpointsTests
             user.SetPassword("pw");
             db.Users.Add(user);
             await db.SaveChangesAsync(TestContext.Current.CancellationToken);
-            await new AdventureWorkRepository(db).RegisterAsync(user.Id, 1, 3, 2, TestContext.Current.CancellationToken);
+            await new AdventureWorkRepository(db).RegisterAsync(
+                user.Id,
+                1,
+                3,
+                2,
+                TestContext.Current.CancellationToken
+            );
             var shop = new AdventureShopRepository(db);
             var started = await shop.BeginUploadAsync(
                 user.Id,
@@ -215,8 +232,18 @@ public sealed class AdventureHttpEndpointsTests
             Assert.Contains("status=\"fail\"", replayBody);
 
             // After the report the buyer-side download returns both texts as XML for the client to pack.
-            Assert.NotNull(await shop.ConfirmUploadAsync(user.Id, scriptId, TestContext.Current.CancellationToken));
-            var ticket = await shop.IssueDownloadTicketAsync(user.Id, scriptId, TestContext.Current.CancellationToken);
+            Assert.NotNull(
+                await shop.ConfirmUploadAsync(
+                    user.Id,
+                    scriptId,
+                    TestContext.Current.CancellationToken
+                )
+            );
+            var ticket = await shop.IssueDownloadTicketAsync(
+                user.Id,
+                scriptId,
+                TestContext.Current.CancellationToken
+            );
             var download = MultipartRequest(
                 new()
                 {

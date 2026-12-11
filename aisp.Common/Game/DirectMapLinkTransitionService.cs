@@ -542,7 +542,14 @@ public sealed class DirectMapLinkTransitionService(
 
         if (!needsTransition)
         {
-            await RelocateWithinAreaAsync(session, target.X, target.Y, target.Z, target.Rotation, ct);
+            await RelocateWithinAreaAsync(
+                session,
+                target.X,
+                target.Y,
+                target.Z,
+                target.Rotation,
+                ct
+            );
             return true;
         }
 

@@ -85,7 +85,6 @@ public enum EmotionCategory : byte
     Etc = 3,
 }
 
-
 /// <summary>
 /// Event select type.
 /// Dialogue: IF/CHL dialogue selection window (same style as client CSV if-selection-start).

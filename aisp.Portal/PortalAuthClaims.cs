@@ -56,8 +56,5 @@ public static class PortalAuthClaims
         int actorUserId,
         int targetUserId,
         UserRole targetRole
-    ) =>
-        actorUserId != targetUserId
-        && actorRole.CanKickOrBan()
-        && actorRole.CanActOn(targetRole);
+    ) => actorUserId != targetUserId && actorRole.CanKickOrBan() && actorRole.CanActOn(targetRole);
 }

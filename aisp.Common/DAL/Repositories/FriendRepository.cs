@@ -37,9 +37,21 @@ public interface IFriendRepository
         CancellationToken ct = default
     );
     Task<IReadOnlyList<Character>> GetFriendsAsync(int characterId, CancellationToken ct = default);
-    Task<IReadOnlyList<FriendLinkTag>> GetLinkTagsAsync(int characterId, CancellationToken ct = default);
-    Task<FriendResult> SetLinkTagAsync(int characterId, uint slot, string name, CancellationToken ct = default);
-    Task<FriendOperationResult> DeleteAsync(int characterId, int targetCharacterId, CancellationToken ct = default);
+    Task<IReadOnlyList<FriendLinkTag>> GetLinkTagsAsync(
+        int characterId,
+        CancellationToken ct = default
+    );
+    Task<FriendResult> SetLinkTagAsync(
+        int characterId,
+        uint slot,
+        string name,
+        CancellationToken ct = default
+    );
+    Task<FriendOperationResult> DeleteAsync(
+        int characterId,
+        int targetCharacterId,
+        CancellationToken ct = default
+    );
 }
 
 public sealed class FriendRepository(MainContext db) : IFriendRepository
@@ -223,7 +235,12 @@ public sealed class FriendRepository(MainContext db) : IFriendRepository
     public async Task<IReadOnlyList<FriendLinkTag>> GetLinkTagsAsync(
         int characterId,
         CancellationToken ct = default
-    ) => await db.FriendLinkTags.AsNoTracking().Where(x => x.CharacterId == characterId).OrderBy(x => x.Slot).ToListAsync(ct);
+    ) =>
+        await db
+            .FriendLinkTags.AsNoTracking()
+            .Where(x => x.CharacterId == characterId)
+            .OrderBy(x => x.Slot)
+            .ToListAsync(ct);
 
     public async Task<FriendResult> SetLinkTagAsync(
         int characterId,
@@ -244,7 +261,14 @@ public sealed class FriendRepository(MainContext db) : IFriendRepository
         }
         else if (tag is null)
         {
-            db.FriendLinkTags.Add(new FriendLinkTag { CharacterId = characterId, Slot = slot, Name = name });
+            db.FriendLinkTags.Add(
+                new FriendLinkTag
+                {
+                    CharacterId = characterId,
+                    Slot = slot,
+                    Name = name,
+                }
+            );
         }
         else
         {
