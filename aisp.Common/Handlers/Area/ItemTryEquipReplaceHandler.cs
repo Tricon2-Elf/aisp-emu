@@ -109,13 +109,7 @@ public class ItemTryEquipReplaceHandler(
 
         await SendReplaceSuccessAsync(session, request.ObjId, normalizedEquips, ct);
         await CharacterItemSync.SendReplaceChangesAsync(session, replaceResult, ct);
-
-        if (session.Character is not null)
-        {
-            var appearanceNotify = BuildAppearanceNotify(session, session.Character);
-            foreach (var peer in state.GetAreaPeers(session, includeSelf: true))
-                await peer.SendAsync(PacketType.AvatarNotifyData, appearanceNotify, ct);
-        }
+        await BroadcastEquipChangesAsync(session, replaceResult, ct);
 
         foreach (var updatedRoboId in replaceResult.RoboIdsWithEquipmentChanges)
         {
@@ -178,26 +172,20 @@ public class ItemTryEquipReplaceHandler(
         if (roboReplace.AvatarRemoved.Count > 0)
         {
             // Pieces moved avatar → doll: strip from avatar UI without bumping bag counts.
+            var peers = state.GetAreaPeers(session);
             foreach (var removed in roboReplace.AvatarRemoved)
             {
-                await session.SendAsync(
-                    PacketType.ItemRemovedNotify,
-                    new ItemRemovedNotify(
-                        session.CharacterId,
-                        CharacterItemSync.ResolveSerialId(removed.ItemId),
-                        removed.SocketBit
-                    ).ToBytes(),
-                    ct
-                );
+                var removedNotify = new ItemRemovedNotify(
+                    session.CharacterId,
+                    CharacterItemSync.ResolveSerialId(removed.ItemId),
+                    removed.SocketBit
+                ).ToBytes();
+                await session.SendAsync(PacketType.ItemRemovedNotify, removedNotify, ct);
+                foreach (var peer in peers)
+                    await peer.SendAsync(PacketType.ItemRemovedNotify, removedNotify, ct);
             }
 
             session.Character = await characterRepo.GetByIdAsync(characterId, ct);
-            if (session.Character is not null)
-            {
-                var appearanceNotify = BuildAppearanceNotify(session, session.Character);
-                foreach (var peer in state.GetAreaPeers(session, includeSelf: true))
-                    await peer.SendAsync(PacketType.AvatarNotifyData, appearanceNotify, ct);
-            }
         }
 
         var update = new NotifyUpdateRoboEquip(
@@ -328,23 +316,17 @@ public class ItemTryEquipReplaceHandler(
         return unchecked((uint)itemId + 1);
     }
 
-    private static byte[] BuildAppearanceNotify(IPlayerSession session, Character character)
+    private async Task BroadcastEquipChangesAsync(
+        IPlayerSession session,
+        EquipReplaceResult result,
+        CancellationToken ct
+    )
     {
-        var pos = new MovementData(
-            session.X,
-            session.Y,
-            session.Z,
-            session.Rotation,
-            MovementType.Stopped
+        var packets = CharacterItemSync.PeerEquipPackets(
+            CharacterItemSync.ResolveObjId(session),
+            result
         );
-        return AreasvEnterHandler.CreateNotify(
-            character,
-            session.CharacterId,
-            1,
-            pos,
-            checked((uint)session.ChannelId),
-            session.MapId,
-            session.User?.Role ?? UserRole.User
-        );
+        foreach (var peer in state.GetAreaPeers(session))
+            await peer.SendAsync(packets, ct);
     }
 }

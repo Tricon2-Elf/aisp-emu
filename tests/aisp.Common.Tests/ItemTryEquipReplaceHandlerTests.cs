@@ -210,7 +210,7 @@ public class ItemTryEquipReplaceHandlerTests
     }
 
     [Fact]
-    public async Task HandleAsync_BroadcastsUpdatedAppearanceToAreaPeers()
+    public async Task HandleAsync_BroadcastsEquipmentToAreaPeersWithoutReplacingTheirPosition()
     {
         var (connection, options) = TestDb.CreateInMemoryMainContext();
         try
@@ -313,7 +313,10 @@ public class ItemTryEquipReplaceHandlerTests
             );
             await handler.HandleAsync(payload, actor, TestContext.Current.CancellationToken);
 
-            Assert.Contains(peer.Sent, packet => packet.Type == PacketType.AvatarNotifyData);
+            Assert.Contains(peer.Sent, packet => packet.Type == PacketType.ItemEquippedNotify);
+            Assert.Contains(actor.Sent, packet => packet.Type == PacketType.ItemEquippedNotify);
+            Assert.DoesNotContain(peer.Sent, packet => packet.Type == PacketType.AvatarNotifyData);
+            Assert.DoesNotContain(actor.Sent, packet => packet.Type == PacketType.AvatarNotifyData);
         }
         finally
         {
@@ -688,7 +691,7 @@ public class ItemTryEquipReplaceHandlerTests
                 packet => packet.Type == PacketType.ItemTryEquipReplaceResponse
             );
             Assert.Contains(actor.Sent, packet => packet.Type == PacketType.ItemRemovedNotify);
-            Assert.Contains(actor.Sent, packet => packet.Type == PacketType.AvatarNotifyData);
+            Assert.DoesNotContain(actor.Sent, packet => packet.Type == PacketType.AvatarNotifyData);
             Assert.Contains(actor.Sent, packet => packet.Type == PacketType.NotifyUpdateRoboEquip);
         }
         finally

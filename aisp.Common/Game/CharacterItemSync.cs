@@ -233,6 +233,42 @@ internal static class CharacterItemSync
     }
 
     /// <summary>
+    /// Equipment changes other players can apply to the existing avatar.
+    /// Inventory rows stay with the owner; a full avatar appearance would place the character again.
+    /// </summary>
+    public static List<(PacketType Type, byte[] Payload)> PeerEquipPackets(
+        uint objId,
+        EquipReplaceResult result
+    )
+    {
+        var packets = new List<(PacketType Type, byte[] Payload)>(
+            result.Removed.Count + result.Added.Count
+        );
+        foreach (var removed in result.Removed)
+        {
+            packets.Add(
+                (
+                    PacketType.ItemRemovedNotify,
+                    new ItemRemovedNotify(
+                        objId,
+                        ResolveSerialId(removed.ItemId),
+                        removed.SocketBit
+                    ).ToBytes()
+                )
+            );
+        }
+
+        foreach (var added in result.Added)
+        {
+            packets.Add(
+                (PacketType.ItemEquippedNotify, BuildEquippedNotify(objId, added).ToBytes())
+            );
+        }
+
+        return packets;
+    }
+
+    /// <summary>
     /// Syncs bag quantities only (no avatar equip/unequip notifies). Used when dressing
     /// Charadolls / Robos so removed clothes return to the owner's inventory UI.
     /// </summary>
