@@ -36,6 +36,9 @@ services:
       # - Motd__Messages__ja=サーバーへようこそ！
       - ApiSettings__ApiKey=${AISPEMU_API_KEY:?set AISPEMU_API_KEY}
       - PortalBackend__ServiceToken=${AISPEMU_PORTAL_SERVICE_TOKEN:?set AISPEMU_PORTAL_SERVICE_TOKEN}
+      # Report webhook. Empty URL disables delivery. Portal URL is the public origin used for /admin/reports/{id} links.
+      - ReportWebhook__Url=${AISPEMU_REPORT_WEBHOOK_URL:-}
+      - ReportWebhook__PortalBaseUrl=${AISPEMU_REPORT_PORTAL_URL:-}
     volumes:
       - /opt/aisp-data:/data
     restart: unless-stopped
