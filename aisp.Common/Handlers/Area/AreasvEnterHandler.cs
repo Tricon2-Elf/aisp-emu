@@ -17,6 +17,7 @@ public class AreasvEnterHandler(
     IMyRoomRepository myRoomRepository,
     ICircleRepository circleRepository,
     IFriendRepository friendRepository,
+    IRoboRepository roboRepository,
     SharedState state,
     ILogger<AreasvEnterHandler> logger
 ) : IPacketHandler
@@ -220,6 +221,14 @@ public class AreasvEnterHandler(
         session.ServerScriptState = null;
         session.PendingEventEndAfterFade = false;
         session.AccompanyingRoboIds.Clear();
+        foreach (
+            var roboId in await roboRepository.GetRoboIdsByStateAsync(
+                chara.Id,
+                RoboState.Accompanying,
+                ct
+            )
+        )
+            session.AccompanyingRoboIds.Add(roboId);
         session.VisibleRemoteRoboObjectIds.Clear();
         session.Character = chara;
         session.CharacterId = charId;

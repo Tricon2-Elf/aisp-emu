@@ -743,7 +743,7 @@ public class AreaMyRoomSystemActorTests
                 TestContext.Current.CancellationToken
             );
             Assert.NotNull(stored);
-            Assert.Equal(0u, stored.State);
+            Assert.Equal((uint)RoboState.InMyRoom, stored.State);
         }
         finally
         {

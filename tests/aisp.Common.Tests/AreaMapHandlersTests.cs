@@ -1973,6 +1973,7 @@ public class AreaMapHandlersTests
                 new MyRoomRepository(handlerDb),
                 new CircleRepository(handlerDb),
                 new FriendRepository(handlerDb),
+                new RoboRepository(handlerDb),
                 new SharedState(),
                 NullLogger<AreasvEnterHandler>.Instance
             );
@@ -2059,6 +2060,7 @@ public class AreaMapHandlersTests
                 new MyRoomRepository(handlerDb),
                 new CircleRepository(handlerDb),
                 new FriendRepository(handlerDb),
+                new RoboRepository(handlerDb),
                 state,
                 NullLogger<AreasvEnterHandler>.Instance
             );
@@ -2871,6 +2873,102 @@ public class AreaMapHandlersTests
     }
 
     [Fact]
+    public async Task AreasvEnterHandler_RestoresDollThatWasAccompanying()
+    {
+        var (connection, options) = TestDb.CreateInMemoryMainContext();
+        try
+        {
+            const string otp = "doll-follow-otp-0001";
+            var user = CreateUserWithCharacter(1, 40, "doll-user", "Doll User", 10990100);
+
+            await using (var db = new MainContext(options))
+            {
+                db.Users.Add(user);
+                db.UserSessions.Add(
+                    new UserSession
+                    {
+                        UserId = user.Id,
+                        OTP = otp,
+                        ExpiresAt = DateTime.UtcNow.AddMinutes(5),
+                    }
+                );
+                db.Channels.Add(
+                    new GameChannel
+                    {
+                        ChannelNum = 1,
+                        IP = "localhost",
+                        Port = 50054,
+                        CurrentUsers = 0,
+                        MaxUsers = 1000,
+                        MapId = 10990100,
+                    }
+                );
+                db.Maps.Add(
+                    new Map
+                    {
+                        MapId = 10990100,
+                        Name = "Akihabara",
+                        SpawnX = 0f,
+                        SpawnY = 0.1f,
+                        SpawnZ = 0f,
+                        SpawnRotation = 0,
+                    }
+                );
+                await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+                var robos = new RoboRepository(db);
+                await robos.UpsertAsync(
+                    40,
+                    new RoboData(
+                        1,
+                        new CharaData(RoboRepository.GetObjectId(40, 1), 1002011, "Following"),
+                        (uint)RoboState.Accompanying
+                    ),
+                    TestContext.Current.CancellationToken
+                );
+                await robos.UpsertAsync(
+                    40,
+                    new RoboData(
+                        2,
+                        new CharaData(RoboRepository.GetObjectId(40, 2), 1002011, "Home"),
+                        (uint)RoboState.InMyRoom
+                    ),
+                    TestContext.Current.CancellationToken
+                );
+            }
+
+            var session = new CapturingPlayerSession();
+            await using var handlerDb = new MainContext(options);
+            var handler = new AreasvEnterHandler(
+                new UserSessionRepository(handlerDb, NullLogger<UserSessionRepository>.Instance),
+                new UserRepository(handlerDb),
+                new MapRepository(handlerDb),
+                new ChannelRepository(handlerDb),
+                new CharacterRepository(handlerDb, NullLogger<CharacterRepository>.Instance),
+                new MyRoomRepository(handlerDb),
+                new CircleRepository(handlerDb),
+                new FriendRepository(handlerDb),
+                new RoboRepository(handlerDb),
+                new SharedState(),
+                NullLogger<AreasvEnterHandler>.Instance
+            );
+
+            await handler.HandleAsync(
+                BuildAreasvEnterPayload((uint)user.Id, otp),
+                session,
+                TestContext.Current.CancellationToken
+            );
+
+            Assert.Equal(40u, session.CharacterId);
+            Assert.Equal([1u], session.AccompanyingRoboIds.Order());
+        }
+        finally
+        {
+            await connection.DisposeAsync();
+        }
+    }
+
+    [Fact]
     public async Task AreasvEnterHandler_InvalidOtp_SendsEightByteEnterResponse()
     {
         var (connection, options) = TestDb.CreateInMemoryMainContext();
@@ -2888,6 +2986,7 @@ public class AreaMapHandlersTests
                 new MyRoomRepository(handlerDb),
                 new CircleRepository(handlerDb),
                 new FriendRepository(handlerDb),
+                new RoboRepository(handlerDb),
                 new SharedState(),
                 NullLogger<AreasvEnterHandler>.Instance
             );
@@ -2945,6 +3044,7 @@ public class AreaMapHandlersTests
                 new MyRoomRepository(handlerDb),
                 new CircleRepository(handlerDb),
                 new FriendRepository(handlerDb),
+                new RoboRepository(handlerDb),
                 new SharedState(),
                 NullLogger<AreasvEnterHandler>.Instance
             );

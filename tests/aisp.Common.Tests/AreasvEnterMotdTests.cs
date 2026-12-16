@@ -284,6 +284,7 @@ public class AreasvEnterMotdTests
             new MyRoomRepository(handlerDb),
             new CircleRepository(handlerDb),
             new FriendRepository(handlerDb),
+            new RoboRepository(handlerDb),
             state,
             NullLogger<AreasvEnterHandler>.Instance
         );

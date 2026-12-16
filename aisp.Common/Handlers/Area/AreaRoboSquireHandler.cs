@@ -42,6 +42,12 @@ public class AreaRoboSquireHandler(
         }
 
         session.AccompanyingRoboIds.Add(request.RoboId);
+        await roboRepository.SetStateAsync(
+            characterId,
+            [request.RoboId],
+            RoboState.Accompanying,
+            ct
+        );
 
         var map = new CharacterMapData
         {

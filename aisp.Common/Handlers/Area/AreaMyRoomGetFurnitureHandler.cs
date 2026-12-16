@@ -85,9 +85,11 @@ public class AreaMyRoomGetFurnitureHandler(
                 }
 
                 var robos = await roboRepository.GetAllAsync(room.OwnerCharacterId, ct);
+                var parkedRoboIds = new List<uint>();
                 foreach (var robo in robos)
                 {
-                    session.AccompanyingRoboIds.Remove(robo.RoboId);
+                    if (session.AccompanyingRoboIds.Remove(robo.RoboId))
+                        parkedRoboIds.Add(robo.RoboId);
 
                     var map = new CharacterMapData
                     {
@@ -110,6 +112,13 @@ public class AreaMyRoomGetFurnitureHandler(
                     state.RememberRoboMovement(session.CharacterId, robo.RoboId, map.Movement);
                     packets.Add((PacketType.NotifyUpdateRoboState, notify.ToBytes()));
                 }
+
+                await roboRepository.SetStateAsync(
+                    room.OwnerCharacterId,
+                    parkedRoboIds,
+                    RoboState.InMyRoom,
+                    ct
+                );
             }
         }
 

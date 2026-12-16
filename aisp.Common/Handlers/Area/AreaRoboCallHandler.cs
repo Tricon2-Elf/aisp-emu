@@ -48,6 +48,7 @@ public class AreaRoboCallHandler(
         }
 
         session.AccompanyingRoboIds.Remove(request.RoboId);
+        await roboRepository.SetStateAsync(characterId, [request.RoboId], RoboState.InMyRoom, ct);
         await state.BroadcastRoboDisappearAsync(session, request.RoboId, ct);
 
         var map = new CharacterMapData

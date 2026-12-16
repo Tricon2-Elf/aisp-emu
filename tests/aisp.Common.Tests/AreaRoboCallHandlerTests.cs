@@ -28,7 +28,7 @@ public class AreaRoboCallHandlerTests
             {
                 await new RoboRepository(seedDb).UpsertAsync(
                     1,
-                    new RoboData(1, chara, state: 1)
+                    new RoboData(1, chara, (uint)RoboState.Accompanying)
                     {
                         OwnerAvatarId = 1,
                         EmotionId = 17,

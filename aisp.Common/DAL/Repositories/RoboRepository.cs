@@ -1,5 +1,6 @@
 using aisp.Common.DAL.Entities;
 using aisp.Common.Game;
+using aisp.Network;
 using aisp.Network.Data;
 using Microsoft.EntityFrameworkCore;
 
@@ -10,6 +11,17 @@ public interface IRoboRepository
     Task<bool> ExistsAsync(int characterId, uint roboId, CancellationToken ct = default);
     Task<RoboData?> GetAsync(int characterId, uint roboId, CancellationToken ct = default);
     Task<IReadOnlyList<RoboData>> GetAllAsync(int characterId, CancellationToken ct = default);
+    Task<IReadOnlyList<uint>> GetRoboIdsByStateAsync(
+        int characterId,
+        RoboState state,
+        CancellationToken ct = default
+    );
+    Task SetStateAsync(
+        int characterId,
+        IReadOnlyCollection<uint> roboIds,
+        RoboState state,
+        CancellationToken ct = default
+    );
     Task<RoboEquipReplaceResult?> ReplaceEquipmentAsync(
         int characterId,
         uint roboId,
@@ -114,6 +126,45 @@ public sealed class RoboRepository(MainContext db) : IRoboRepository
             .OrderBy(x => x.RoboId)
             .ToListAsync(ct);
         return entities.Select(ToRoboData).ToList();
+    }
+
+    public async Task<IReadOnlyList<uint>> GetRoboIdsByStateAsync(
+        int characterId,
+        RoboState state,
+        CancellationToken ct = default
+    )
+    {
+        return await db
+            .Robos.AsNoTracking()
+            .Where(x => x.CharacterId == characterId && x.State == (uint)state)
+            .Select(x => x.RoboId)
+            .ToListAsync(ct);
+    }
+
+    public async Task SetStateAsync(
+        int characterId,
+        IReadOnlyCollection<uint> roboIds,
+        RoboState state,
+        CancellationToken ct = default
+    )
+    {
+        if (roboIds.Count == 0)
+            return;
+
+        var entities = await db
+            .Robos.Where(x => x.CharacterId == characterId && roboIds.Contains(x.RoboId))
+            .ToListAsync(ct);
+        if (entities.Count == 0)
+            return;
+
+        var now = DateTime.UtcNow;
+        foreach (var entity in entities)
+        {
+            entity.State = (uint)state;
+            entity.UpdatedAt = now;
+        }
+
+        await db.SaveChangesAsync(ct);
     }
 
     public async Task<RoboEquipReplaceResult?> ReplaceEquipmentAsync(

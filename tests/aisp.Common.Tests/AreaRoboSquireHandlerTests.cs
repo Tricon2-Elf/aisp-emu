@@ -111,7 +111,7 @@ public class AreaRoboSquireHandlerTests
                 TestContext.Current.CancellationToken
             );
             Assert.NotNull(stored);
-            Assert.Equal((uint)RoboState.InMyRoom, stored.State);
+            Assert.Equal((uint)RoboState.Accompanying, stored.State);
         }
         finally
         {
