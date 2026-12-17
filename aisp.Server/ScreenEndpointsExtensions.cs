@@ -74,10 +74,10 @@ internal static class ScreenEndpointsExtensions
                     .CreateLogger("aisp.Server.ScreenEvents")
                     .LogInformation(
                         "screen control {Action} on route {Route} map {Map} movie {Movie} from {Remote}: {Applied}",
-                        action,
-                        route,
+                        ForLog(action),
+                        ForLog(route),
                         mapId,
-                        movieId,
+                        ForLog(movieId),
                         context.Connection.RemoteIpAddress,
                         applied ? "applied" : "ignored"
                     );
@@ -130,7 +130,7 @@ internal static class ScreenEndpointsExtensions
                     .CreateLogger("aisp.Server.ScreenEvents")
                     .LogInformation(
                         "screen-source poll {Query}",
-                        context.Request.QueryString.Value
+                        ForLog(context.Request.QueryString.Value)
                     );
                 var (route, movieId, _) = await ResolveRoomTvAsync(
                     query["route"].ToString(),
@@ -145,6 +145,11 @@ internal static class ScreenEndpointsExtensions
         );
         return app;
     }
+
+    /// <summary>
+    /// Removes line endings so a client-supplied value cannot start an extra log line.
+    /// </summary>
+    private static string? ForLog(string? value) => value?.ReplaceLineEndings(string.Empty);
 
     /// <summary>
     /// A room TV may identify the furniture it's for as an n: tag on movieid (the tag the server
@@ -223,7 +228,7 @@ internal static class ScreenEndpointsExtensions
             .LogInformation(
                 "screen page GET /ai-sp/{Route}{Query}",
                 route,
-                context.Request.QueryString.Value
+                ForLog(context.Request.QueryString.Value)
             );
 
         var query = context.Request.Query;

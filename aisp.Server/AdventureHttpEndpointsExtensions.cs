@@ -44,7 +44,10 @@ internal static class AdventureHttpEndpointsExtensions
         var log = loggerFactory.CreateLogger("AdventureHttp");
         if (!request.HasFormContentType)
         {
-            log.LogWarning("upload.php: not multipart ({ContentType})", request.ContentType);
+            log.LogWarning(
+                "upload.php: not multipart ({ContentType})",
+                ForLog(request.ContentType)
+            );
             return Fail(1, "bad request");
         }
 
@@ -56,8 +59,8 @@ internal static class AdventureHttpEndpointsExtensions
         {
             log.LogWarning(
                 "upload.php: rejected ticket for userid {UserId} scriptid {ScriptId}",
-                form["userid"].ToString(),
-                form["scriptid"].ToString()
+                ForLog(form["userid"].ToString()),
+                ForLog(form["scriptid"].ToString())
             );
             return Fail(2, "invalid ticket");
         }
@@ -147,7 +150,10 @@ internal static class AdventureHttpEndpointsExtensions
         var log = loggerFactory.CreateLogger("AdventureHttp");
         if (!request.HasFormContentType)
         {
-            log.LogWarning("download.php: not multipart ({ContentType})", request.ContentType);
+            log.LogWarning(
+                "download.php: not multipart ({ContentType})",
+                ForLog(request.ContentType)
+            );
             return Fail(1, "bad request");
         }
 
@@ -159,8 +165,8 @@ internal static class AdventureHttpEndpointsExtensions
         {
             log.LogWarning(
                 "download.php: rejected ticket for userid {UserId} scriptid {ScriptId}",
-                form["userid"].ToString(),
-                form["scriptid"].ToString()
+                ForLog(form["userid"].ToString()),
+                ForLog(form["scriptid"].ToString())
             );
             return Fail(2, "invalid ticket");
         }
@@ -189,6 +195,11 @@ internal static class AdventureHttpEndpointsExtensions
             $"<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<result status=\"ok\">\n<cms>ok</cms>\n<scriptid>{content.ScriptId}</scriptid>\n<datalist><![CDATA[{Cdata(content.Datalist)}]]></datalist>\n<contents><![CDATA[{Cdata(content.Script)}]]></contents>\n</result>\n"
         );
     }
+
+    /// <summary>
+    /// Removes line endings so a client-supplied value cannot start an extra log line.
+    /// </summary>
+    private static string? ForLog(string? value) => value?.ReplaceLineEndings(string.Empty);
 
     private static string Cdata(byte[] utf8Text)
     {
