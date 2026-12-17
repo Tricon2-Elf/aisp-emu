@@ -49,6 +49,25 @@ public class AreaRoboPostCallStubHandlerTests
     }
 
     [Fact]
+    public async Task GetObtainedSkillList_ReturnsEmptySuccessForRequestedRobo()
+    {
+        var handler = new AreaRoboGetObtainedSkillListHandler();
+        var session = new CapturingPlayerSession { CharacterId = 1 };
+        var writer = new PacketWriter();
+        writer.Write(1u);
+
+        await handler.HandleAsync(writer.ToBytes(), session, TestContext.Current.CancellationToken);
+
+        var sent = Assert.Single(session.Sent);
+        Assert.Equal(PacketType.RoboGetObtainedSkillListResponse, sent.Type);
+        Assert.Equal(12, sent.Payload.Length);
+        var reader = new PacketReader(sent.Payload);
+        Assert.Equal(0u, reader.ReadUInt());
+        Assert.Equal(1u, reader.ReadUInt());
+        Assert.Equal(0u, reader.ReadUInt());
+    }
+
+    [Fact]
     public async Task MoveRobo_BroadcastsMovementToAreaPeers()
     {
         var (connection, options) = TestDb.CreateInMemoryMainContext();

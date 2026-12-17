@@ -1561,7 +1561,7 @@ public enum PacketType : ushort
         PacketServerType.Area,
         PacketDirection.ClientToServer,
         "send_get_obtained_skill_list",
-        ImplementationState.NotImplemented
+        ImplementationState.Implemented
     )]
     RoboGetObtainedSkillListRequest = 0xDCBF,
 
@@ -1569,7 +1569,7 @@ public enum PacketType : ushort
         PacketServerType.Area,
         PacketDirection.ServerToClient,
         "recv_get_obtained_skill_list_r",
-        ImplementationState.NotImplemented
+        ImplementationState.Implemented
     )]
     RoboGetObtainedSkillListResponse = 0x1159,
 
