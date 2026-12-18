@@ -3,6 +3,7 @@ using System.Buffers.Binary;
 using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Sockets;
+using System.Text;
 using System.Threading.Channels;
 using aisp.Network.Crypto;
 using Microsoft.Extensions.Logging;
@@ -587,8 +588,50 @@ public class VceListener(
             ResolveUserIdForLog(context),
             type,
             payload.Length,
-            BitConverter.ToString(payload.ToArray())
+            FormatPayloadHex(type, payload)
         );
+    }
+
+    private static string FormatPayloadHex(PacketType type, ReadOnlySpan<byte> payload)
+    {
+        if (type == PacketType.AuthenticateRequest)
+            return FormatAuthenticatePayloadHex(payload);
+
+        return BitConverter.ToString(payload.ToArray());
+    }
+
+    /// <summary>
+    /// AuthenticateRequest is <c>CString username</c>, <c>CString password</c>.
+    /// Keep the username bytes and replace each password byte with <c>**</c>.
+    /// </summary>
+    private static string FormatAuthenticatePayloadHex(ReadOnlySpan<byte> payload)
+    {
+        int usernameTerminator = payload.IndexOf((byte)0);
+        if (usernameTerminator < 0)
+            return BitConverter.ToString(payload.ToArray());
+
+        int passwordStart = usernameTerminator + 1;
+        if (passwordStart >= payload.Length)
+            return BitConverter.ToString(payload.ToArray());
+
+        int relativeEnd = payload[passwordStart..].IndexOf((byte)0);
+        int passwordEnd = relativeEnd < 0 ? payload.Length : passwordStart + relativeEnd;
+        if (passwordEnd == passwordStart)
+            return BitConverter.ToString(payload.ToArray());
+
+        var builder = new StringBuilder(payload.Length * 3);
+        for (int i = 0; i < payload.Length; i++)
+        {
+            if (i > 0)
+                builder.Append('-');
+
+            if (i >= passwordStart && i < passwordEnd)
+                builder.Append("**");
+            else
+                builder.Append(payload[i].ToString("X2"));
+        }
+
+        return builder.ToString();
     }
 
     static int CalculatePayloadLength(ReadOnlySpan<byte> buffer, int offset, int headerParam)

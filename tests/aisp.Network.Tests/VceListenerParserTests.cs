@@ -102,6 +102,40 @@ public class VceListenerParserTests
     }
 
     [Fact]
+    public async Task ParseAndDispatchFrameAsync_AuthenticateRequest_CensorsPasswordHex()
+    {
+        var logger = new RecordingLogger<VceListener>();
+        var channel = Channel.CreateUnbounded<Packet>();
+        var listener = new VceListener(
+            logger,
+            channel,
+            "Auth",
+            0,
+            NullLoggerFactory.Instance,
+            _ => { }
+        );
+        var (context, peer) = await CreateClientContextAsync();
+        using (peer)
+        using (context)
+        {
+            context.CurrentState = ClientState.Connected;
+            var writer = new PacketWriter();
+            writer.Write("alice");
+            writer.Write("p@ss");
+            var frame = BuildSinglePacketFrame(PacketType.AuthenticateRequest, writer.ToBytes());
+            await InvokeParseAndDispatchFrameAsync(listener, context, frame, frame.Length);
+
+            var entry = Assert.Single(
+                logger.Entries,
+                e => e.Message.Contains(nameof(PacketType.AuthenticateRequest))
+            );
+            Assert.Contains("61-6C-69-63-65-00-**-**-**-**-00", entry.Message);
+            Assert.DoesNotContain("70-40-73-73", entry.Message);
+            Assert.DoesNotContain("p@ss", entry.Message);
+        }
+    }
+
+    [Fact]
     public async Task SendAsync_RoboAiStartResponse_LogsAtDebug()
     {
         var logger = new RecordingLogger<ClientConnection>();
