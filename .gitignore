@@ -375,3 +375,6 @@ tools/
 models/
 *.onnx
 
+.envrc
+devbox.json
+devbox.lock
